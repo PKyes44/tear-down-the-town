@@ -20,5 +20,5 @@
 - 엔진: Godot 유지 (사용자가 유니티·언리얼과 비교 후 결정).
 - 블록 종류마다 MultiMesh 1개, 셰이더 1개. 콜리전은 PhysicsServer 정적 바디 1개에 블록당 박스 1개 (셰이프 번호 → 블록 id).
 - 좌표: 데이터 (x, y, layer) → Godot (x·0.19, layer·0.228, −y·0.19). 회전 오프셋은 view_plot.place_real 과 같음. tests/test_4a.gd 로 1,228블록 전부 검증.
-- 1인칭: 눈높이 1.6 m, 4 m/s, 손 닿는 거리 3 m, FOV 75.
+- 1인칭: 눈높이 1.45 m (사용자 요청으로 1.6에서 낮춤), 4 m/s, 손 닿는 거리 3 m, FOV 75.
 - MVP 맵 배치는 engine/data/town_mvp.json (부지 중앙, 잔해는 문 앞 길에).

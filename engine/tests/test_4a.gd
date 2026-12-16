@@ -80,7 +80,7 @@ func _run() -> void:
 	player.set_physics_process(false)  # 중력·충돌로 밀리지 않게 고정
 	player.rotation.y = 0.0
 	player.cam.rotation.x = deg_to_rad(-88.0)
-	player.global_position = Vector3(c.x, c.y + 0.5 - 1.6, c.z)  # 눈이 블록 위 0.5 m
+	player.global_position = Vector3(c.x, c.y + 0.5 - 1.45, c.z)  # 눈이 블록 위 0.5 m
 	player.update_aim()
 	check(seen[0] == top_id or player.aim_id == top_id, "조준 → aim_changed id %d (기대 %d)" % [player.aim_id, top_id])
 

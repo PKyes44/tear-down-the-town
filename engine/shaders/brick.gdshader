@@ -89,7 +89,11 @@ void fragment() {
 	float bright = mix(1.0 - grain_contrast, 1.0, h);
 
 	// 범프 (높이 미분으로 노멀 기울이기)
-	float hb = h * bump_distance * bump_strength * (1.0 - fiber_fade);
+	// 비스듬히 보는 면(창 윗면, 아치 안쪽 곡면)에서는 미분이 불안정해 노멀이 뒤집힌다 → 범프를 끈다
+	float facing = abs(dot(NORMAL, VIEW));
+	// 섬유결 1개가 화면에서 몇 픽셀 이상일 때만 범프 (그보다 작으면 픽셀마다 노멀이 튀어 노이즈가 된다)
+	float bump_fade = 1.0 - smoothstep(0.04, 0.12, px * fiber_scale.x);
+	float hb = h * bump_distance * bump_strength * bump_fade * smoothstep(0.15, 0.45, facing);
 	vec3 dpdx = dFdx(VERTEX);
 	vec3 dpdy = dFdy(VERTEX);
 	float dhx = dFdx(hb);
@@ -98,6 +102,11 @@ void fragment() {
 	vec3 r2 = cross(NORMAL, dpdx);
 	float det = dot(dpdx, r1);
 	vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+	float gmax = abs(det) * 0.6; // 기울기 상한: 노멀이 최대 약 30도까지만 기울게
+	float glen = length(grad);
+	if (glen > gmax) {
+		grad *= gmax / max(glen, 1e-12);
+	}
 	NORMAL = normalize(abs(det) * NORMAL - grad);
 
 	vec3 c = base_col * bright;
