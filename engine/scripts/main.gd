@@ -84,10 +84,10 @@ func _build_ground(size: Array) -> void:
 	mi.name = "Ground"
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(w, d)
+	pm.subdivide_width = 0
 	mi.mesh = pm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.42, 0.50, 0.30)
-	m.roughness = 0.95
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/ground.gdshader")
 	mi.material_override = m
 	add_child(mi)
 	var body := StaticBody3D.new()

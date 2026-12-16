@@ -19,7 +19,7 @@ const SHAPES := {
 ## view_plot.py 와 같은 낡음 값.
 const DIRT_SRGB := Color(0.36, 0.31, 0.25)
 const MOSS_SRGB := Color(0.30, 0.42, 0.18)
-const RUIN_DESAT := 0.35
+const RUIN_DESAT := 0.45  ## 인게임 폐허 채도 낮춤 (2026-12-17 "더 폐허·오물" 요청으로 0.35→0.45)
 
 static var _palette := {}
 

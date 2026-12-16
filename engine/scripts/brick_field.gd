@@ -75,7 +75,8 @@ func _aging(b: Dictionary, pos: Vector3i, max_layer: int, aged: bool) -> Color:
 	if not aged:
 		return Color(0, 0, 0, 0)
 	var cond: String = b.get("condition", "ok")
-	var dirt := 1.0 if cond in ["dirty", "broken"] else 0.0
+	# 더러움 정도: 폐허는 ok 블록도 바탕 때가 있다 (dirty 1.0 / cracked 0.7 / ok 0.45)
+	var dirt: float = {"dirty": 1.0, "broken": 1.0, "cracked": 0.7}.get(cond, 0.45)
 	var crack := 1.0 if cond in ["cracked", "broken"] else 0.0
 	return Color(dirt, crack, Bricks.moss_amount(pos, max_layer), Bricks.RUIN_DESAT)
 
