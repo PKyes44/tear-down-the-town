@@ -1,4 +1,4 @@
-# CLAUDE.md — [GAME_TITLE]
+# CLAUDE.md — Tear Down the Town
 ## 1인칭 코지 "해체 → 복원 → 재건" 블록 마을 게임
 
 프로젝트 루트에 두는 상시 규칙이다. 모든 세션은 이 파일을 먼저 읽고 따른다.

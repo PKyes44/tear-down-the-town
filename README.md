@@ -1,4 +1,4 @@
-# DismantleVillage (가제)
+# Tear Down the Town (가제)
 
 1인칭 코지 "해체 → 복원 → 재건" 블록 마을 게임. 규칙은 `CLAUDE.md`, 단계 프롬프트는 `PROMPTS.md`.
 

@@ -1,4 +1,4 @@
-# PROMPTS.md — [GAME_TITLE] 단계별 프롬프트
+# PROMPTS.md — Tear Down the Town 단계별 프롬프트
 
 CLAUDE.md가 깔려 있다는 전제다. `[ ]`만 바꿔서 붙여 넣는다.
 
