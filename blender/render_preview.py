@@ -25,6 +25,10 @@ WOOD_SCALE = float(_os.environ.get("TDT_WSCALE", 2.5))
 WOOD_CONTRAST = float(_os.environ.get("TDT_WCON", 0.38))
 WOOD_BUMP = float(_os.environ.get("TDT_WBUMP", 0.4))
 WOOD_DIST = float(_os.environ.get("TDT_WDIST", 3.0))
+WOOD_RING_W = float(_os.environ.get("TDT_RINGW", 0.7))    # 나이테 무늬 비중
+WOOD_FIBER_W = float(_os.environ.get("TDT_FIBERW", 0.3))  # 곧은 섬유결 비중
+WOOD_FIBER_XZ = float(_os.environ.get("TDT_FIBERXZ", 60.0))  # 섬유 촘촘함
+WOOD_FIBER_Y = float(_os.environ.get("TDT_FIBERY", 4.0))     # 섬유 길이 (작을수록 길다)
 
 
 def _upgrade_material(m):
@@ -79,17 +83,17 @@ def _upgrade_material(m):
         nt.links.new(off.outputs[0], wave.inputs["Vector"])
         fine = nt.nodes.new("ShaderNodeTexNoise")
         mp = nt.nodes.new("ShaderNodeMapping")
-        mp.inputs["Scale"].default_value = (60.0, 4.0, 60.0)
+        mp.inputs["Scale"].default_value = (WOOD_FIBER_XZ, WOOD_FIBER_Y, WOOD_FIBER_XZ)
         nt.links.new(off.outputs[0], mp.inputs["Vector"])
         nt.links.new(mp.outputs["Vector"], fine.inputs["Vector"])
         fine.inputs["Scale"].default_value = 3.0
         mix = nt.nodes.new("ShaderNodeMath")
         mix.operation = "MULTIPLY_ADD"
-        mix.inputs[1].default_value = 0.7
+        mix.inputs[1].default_value = WOOD_RING_W
         nt.links.new(wave.outputs["Fac"], mix.inputs[0])
         fm = nt.nodes.new("ShaderNodeMath")
         fm.operation = "MULTIPLY"
-        fm.inputs[1].default_value = 0.3
+        fm.inputs[1].default_value = WOOD_FIBER_W
         nt.links.new(fine.outputs["Fac"], fm.inputs[0])
         nt.links.new(fm.outputs[0], mix.inputs[2])
         g = nt.nodes.new("ShaderNodeMapRange")
