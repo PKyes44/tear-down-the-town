@@ -14,3 +14,4 @@
 - 사용자: 반광택은 "싼티", 빛반사가 많다 → 4안 비교(renders/plot_1/material_compare.png) 후 "칠한 나무" 선택.
 - 값: roughness 0.8, specular 0.08, coat 0, subsurface 0, 블록별 명도 0.9~1.06, 나무 결(2차 강화, 사용자 "나무 질감 더") = 블록 긴 축 기준 나이테(Wave RINGS, scale 2.5, 왜곡 3) + 가는 노이즈, 블록마다 결 위치 랜덤. 명도 0.62~1.0, 결 따라 거칠기 ±0.07, 범프 0.4. 색상(hue)은 팔레트 그대로. renders/plot_1/material_wood.png.
 - Godot: StandardMaterial이 아닌 블록 셰이더 1개에 같은 값 + 결 노이즈 텍스처 1장. 낡음 마스크(더러움·금·이끼)와 같은 셰이더에서 처리.
+- 2026-12-17 최종: 나무 표면 = "거친 제재목"(renders/plot_1/wood_surface_compare.png 4번). 나이테 비중 0.2, 곧은 섬유결 0.8(촘촘함 45, 길이 1.5), 나이테 scale 1.2·왜곡 2, 명도 0.58~1.0, 범프 1.0, roughness 0.9, specular 0.08. 위 나이테 강화안은 폐기.

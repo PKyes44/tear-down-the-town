@@ -17,18 +17,18 @@ import view_plot  # noqa: E402
 SAMPLES = 48
 # 재질 룩 (2026-12-17: 사용자 "빛반사가 너무 많다" → 칠한 나무 확정)
 import os as _os
-MAT_ROUGH = float(_os.environ.get("TDT_ROUGH", 0.8))
+MAT_ROUGH = float(_os.environ.get("TDT_ROUGH", 0.9))
 MAT_SPEC = float(_os.environ.get("TDT_SPEC", 0.08))
 MAT_COAT = float(_os.environ.get("TDT_COAT", 0.0))
 MAT_WOOD = _os.environ.get("TDT_WOOD", "1") == "1"  # 칠한 나무 (2026-12-17 확정)
-WOOD_SCALE = float(_os.environ.get("TDT_WSCALE", 2.5))
-WOOD_CONTRAST = float(_os.environ.get("TDT_WCON", 0.38))
-WOOD_BUMP = float(_os.environ.get("TDT_WBUMP", 0.4))
-WOOD_DIST = float(_os.environ.get("TDT_WDIST", 3.0))
-WOOD_RING_W = float(_os.environ.get("TDT_RINGW", 0.7))    # 나이테 무늬 비중
-WOOD_FIBER_W = float(_os.environ.get("TDT_FIBERW", 0.3))  # 곧은 섬유결 비중
-WOOD_FIBER_XZ = float(_os.environ.get("TDT_FIBERXZ", 60.0))  # 섬유 촘촘함
-WOOD_FIBER_Y = float(_os.environ.get("TDT_FIBERY", 4.0))     # 섬유 길이 (작을수록 길다)
+WOOD_SCALE = float(_os.environ.get("TDT_WSCALE", 1.2))
+WOOD_CONTRAST = float(_os.environ.get("TDT_WCON", 0.42))
+WOOD_BUMP = float(_os.environ.get("TDT_WBUMP", 1.0))
+WOOD_DIST = float(_os.environ.get("TDT_WDIST", 2.0))
+WOOD_RING_W = float(_os.environ.get("TDT_RINGW", 0.2))    # 나이테 무늬 비중
+WOOD_FIBER_W = float(_os.environ.get("TDT_FIBERW", 0.8))  # 곧은 섬유결 비중
+WOOD_FIBER_XZ = float(_os.environ.get("TDT_FIBERXZ", 45.0))  # 섬유 촘촘함
+WOOD_FIBER_Y = float(_os.environ.get("TDT_FIBERY", 1.5))     # 섬유 길이 (작을수록 길다)
 
 
 def _upgrade_material(m):
