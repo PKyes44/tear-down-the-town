@@ -132,12 +132,23 @@ def make_mesh(name, bm, soft=True):
     for p in me.polygons:
         p.use_smooth = soft
     if soft:
+        # 각진 모서리(면 사이 60도 초과)는 날카롭게 나눈다. 아치 안쪽 곡면과 옆면이 노멀을 공유하면
+        # 옆면 삼각형에 줄무늬 음영이 생긴다 (2026-12-17 인게임 버그). 베벨 분할(약 30도)은 부드럽게 유지.
+        sharp = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+        ek = {tuple(sorted(e.vertices)): e.index for e in me.edges}
+        faces_of = {}
+        for poly in me.polygons:
+            for k in poly.edge_keys:
+                faces_of.setdefault(k, []).append(poly.normal.copy())
+        for k, ns in faces_of.items():
+            if len(ns) == 2 and ns[0].angle(ns[1], 0.0) > math.radians(60):
+                sharp.data[ek[tuple(sorted(k))]].value = True
         tmp = bpy.data.objects.new("_wn_tmp", me)
         bpy.context.scene.collection.objects.link(tmp)
         mod = tmp.modifiers.new("wn", "WEIGHTED_NORMAL")
         mod.mode = "FACE_AREA"
         mod.weight = 100
-        mod.keep_sharp = False
+        mod.keep_sharp = True
         with bpy.context.temp_override(object=tmp, active_object=tmp, selected_objects=[tmp]):
             bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.data.objects.remove(tmp, do_unlink=True)
