@@ -1,6 +1,6 @@
 """격자 점유 맵과 블록 정의. 순수 Python (Blender 없이 실행 가능).
 
-좌표: 정수 격자 (x, y, layer). 가로 1칸 = 0.25 m, 1단 = 0.3 m (CLAUDE.md 6장).
+좌표: 정수 격자 (x, y, layer). 가로 1칸 = 0.19 m, 1단 = 0.228 m (CLAUDE.md 6장).
 블록의 pos 는 rot 적용 후 차지하는 칸들의 최소 모서리 (x, y) 와 layer.
 모든 블록의 높이는 1단.
 
@@ -14,8 +14,8 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-GRID_X_M = 0.25
-GRID_LAYER_M = 0.3
+GRID_X_M = 0.19
+GRID_LAYER_M = 0.228
 
 # 종류 -> (w, d): rot 0 에서 x 방향 칸 수, y 방향 칸 수
 SHAPES: dict[str, tuple[int, int]] = {
