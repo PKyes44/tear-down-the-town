@@ -5,7 +5,7 @@
 
 규칙 (CLAUDE.md 6장)
 - 흰색 메쉬, 색은 엔진 인스턴스 색. 머티리얼은 전체 1개 ("brick").
-- 격자보다 1 mm 작게 (GAP), 모서리 베벨 BEVEL.
+- 격자보다 1 mm 작게 (GAP), 모서리 베벨 BEVEL (22 mm, 3분할) + 면적 가중 노멀로 부드러운 음영.
 - LOD0 <= 200 삼각형, LOD1 = 박스(12 삼각형), 콜리전 = 박스 1개 (엔진에서 크기로 생성).
 - 원점: rot 0 기준 차지하는 칸들의 바닥면 최소 모서리 (grid.py 의 pos 와 같다).
   엔진은 회전 후 pos 가 최소 모서리가 되도록 grid.py Block._local_to_world 와 같은 오프셋을 쓴다.
@@ -24,8 +24,8 @@ sys.path.insert(0, str(HERE))
 from grid import GRID_LAYER_M as H, GRID_X_M as U, SHAPES  # noqa: E402
 
 GAP = 0.001          # 격자보다 1 mm 작게
-BEVEL = 0.008        # 8 mm
-BEVEL_SEG = 2
+BEVEL = 0.022        # 22 mm: 둥글둥글한 카툰 느낌 (2026-12-17 요청)
+BEVEL_SEG = 3
 TRI_BUDGET = 200
 
 
@@ -65,13 +65,13 @@ def build_bmesh(kind: str) -> bmesh.types.BMesh:
         lip = U * 0.15 + 0.0
         prof = [(y0, z0), (y1, z0), (y1, z1), (y1 - U, z1), (y0, z0 + lip)]
         _extrude_profile(bm, prof, x0, x1)
-        _bevel(bm, BEVEL * 0.75, 1)
+        _bevel(bm, BEVEL * 0.6, 2)
     elif kind == "slope_inv":
         # 역경사: 윗면 전체, 아랫면은 높은 쪽(+y) 한 칸만 바닥에 닿고 -y 로 갈수록 올라간다
         lip = U * 0.15
         prof = [(y1 - U, z0), (y1, z0), (y1, z1), (y0, z1), (y0, z1 - lip)]
         _extrude_profile(bm, prof, x0, x1)
-        _bevel(bm, BEVEL * 0.75, 1)
+        _bevel(bm, BEVEL * 0.6, 2)
     elif kind in ("arch", "arch6"):
         # 양 끝 한 칸씩 발, 가운데는 아치형으로 파임 (반원 근사 8분할)
         prof = [(y0, z0), (y0 + U, z0)]
@@ -92,7 +92,7 @@ def build_bmesh(kind: str) -> bmesh.types.BMesh:
         _extrude_profile(bm, clean, x0, x1)
         outer = [e for e in bm.edges if all(abs(v.co.x - x0) < 1e-6 or abs(v.co.x - x1) < 1e-6 for v in e.verts)
                  and len({round(v.co.x, 6) for v in e.verts}) == 2]
-        _bevel(bm, BEVEL * 0.6, 1, outer)
+        _bevel(bm, BEVEL * 0.6, 2, outer)
     elif kind == "column":
         r = U / 2 - GAP / 2 - 0.006
         res = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=12,
@@ -100,7 +100,7 @@ def build_bmesh(kind: str) -> bmesh.types.BMesh:
         bmesh.ops.translate(bm, vec=Vector((U / 2, U / 2, (z1 - z0) / 2)), verts=res["verts"])
         rim = [e for e in bm.edges if len(e.link_faces) == 2 and
                abs(e.verts[0].co.z - e.verts[1].co.z) < 1e-6]
-        _bevel(bm, BEVEL * 0.6, 1, rim)
+        _bevel(bm, BEVEL * 0.8, 2, rim)
     else:
         _box(bm, x0, y0, z0, x1, y1, z1)
         _bevel(bm)
@@ -124,12 +124,23 @@ def tri_count(me) -> int:
     return len(me.loop_triangles)
 
 
-def make_mesh(name, bm):
+def make_mesh(name, bm, soft=True):
+    """soft: 부드러운 음영 + 면적 가중 노멀 (넓은 면은 평평, 둥근 모서리는 매끈)."""
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
     for p in me.polygons:
-        p.use_smooth = False
+        p.use_smooth = soft
+    if soft:
+        tmp = bpy.data.objects.new("_wn_tmp", me)
+        bpy.context.scene.collection.objects.link(tmp)
+        mod = tmp.modifiers.new("wn", "WEIGHTED_NORMAL")
+        mod.mode = "FACE_AREA"
+        mod.weight = 100
+        mod.keep_sharp = False
+        with bpy.context.temp_override(object=tmp, active_object=tmp, selected_objects=[tmp]):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(tmp, do_unlink=True)
     return me
 
 
@@ -138,7 +149,7 @@ def lod1_mesh(kind):
     bm = bmesh.new()
     _box(bm, GAP / 2, GAP / 2, 0, w * U - GAP / 2, d * U - GAP / 2, H - GAP)
     bmesh.ops.triangulate(bm, faces=bm.faces)
-    return make_mesh(f"brick_{kind}_LOD1", bm)
+    return make_mesh(f"brick_{kind}_LOD1", bm, soft=False)
 
 
 def white_material():
