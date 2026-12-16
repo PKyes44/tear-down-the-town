@@ -18,6 +18,7 @@ anti_aliasing/quality/msaa_3d=2
 [autoload]
 
 Inputs="*res://scripts/input_setup.gd"
+Skills="*res://scripts/skills.gd"
 
 [physics]
 

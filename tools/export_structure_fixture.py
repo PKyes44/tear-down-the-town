@@ -2,7 +2,7 @@
 
   python -I tools/export_structure_fixture.py [plot_n]   -> engine/tests/fixtures/plot_n_structure.json
 
-Python 탐욕 해체 순서(safe_order)를 앞에서부터 k 개 뺀 상태 몇 곳(지지대 없이 안정한 상태만)에서
+Python 탐욕 해체 순서(safe_order)를 앞에서부터 k 개 뺀 상태 몇 곳(안정한 상태만)에서
 위험 블록, 뽑기 가능 블록, 위험 블록(최대 40개)의 붕괴 집합, 위가 막힌 블록의 "위 칸 블록"을 기록한다.
 """
 import json
@@ -35,11 +35,10 @@ def snapshot(g: Grid, k: int, removed: list[int]) -> dict:
 
 def main(plot: str) -> None:
     data = json.loads((ROOT / "export/plots" / plot / "old.json").read_text(encoding="utf-8"))
-    pj = json.loads((ROOT / "export/plots" / plot / "plot.json").read_text(encoding="utf-8"))
     g = Grid()
     for d in data["blocks"]:
         g.place(Block.from_dict(d))
-    res = st.safe_order(g, pj.get("max_supports"))
+    res = st.safe_order(g)
     order = res["order"]
     snaps = []
     for k in (0, len(order) // 8, len(order) // 4, len(order) // 2, 3 * len(order) // 4):
@@ -48,12 +47,11 @@ def main(plot: str) -> None:
             h.remove(b)
         if st.is_stable(h):
             snaps.append(snapshot(h, k, order[:k]))
-    out = {"plot": plot, "max_supports": pj.get("max_supports"), "python_safe_order_ok": res["ok"],
-           "python_supports_used": res["supports_used"], "snapshots": snaps}
+    out = {"plot": plot, "python_safe_order_ok": res["ok"], "snapshots": snaps}
     p = ROOT / "engine/tests/fixtures" / f"{plot}_structure.json"
     p.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     print(f"{p.relative_to(ROOT)}: snapshots k={[s['k'] for s in snaps]}, "
-          f"risky0={len(snaps[0]['risky'])}, risky&pullable0={len(snaps[0]['collapse'])}, supports={res['supports_used']}")
+          f"risky0={len(snaps[0]['risky'])}, risky&pullable0={len(snaps[0]['collapse'])}, safe_order ok={res['ok']}")
 
 
 if __name__ == "__main__":

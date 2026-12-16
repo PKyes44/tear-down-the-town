@@ -46,14 +46,13 @@ func _ready() -> void:
 	dismantle = preload("res://scripts/dismantle.gd").new()
 	dismantle.name = "Dismantle"
 	add_child(dismantle)
-	var plot_json: Dictionary = _load_json(town.get("plot_json", "res://data/plots/plot_1/plot.json"))
-	dismantle.setup(player, highlight, overlay, sfx, int(plot_json.get("max_supports", 0)))
+	dismantle.setup(player, highlight, overlay, sfx)
 	dismantle.changed.connect(_on_dismantle_changed)
 	_on_dismantle_changed()
 
 
 func _on_dismantle_changed() -> void:
-	hud.set_counts(dismantle.carried.size(), dismantle.jack_count(), dismantle.supports_placed, dismantle.max_supports)
+	hud.set_counts(dismantle.carried.size())
 
 
 static func _load_json(path: String) -> Variant:

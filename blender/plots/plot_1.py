@@ -231,7 +231,7 @@ def drop_hanging(g):
 
 
 def move_to_hanging(g, box, rnd, n=2):
-    """지지대 학습용 2곳: 마당에 떨어진 1x2/1x1 블록을 앞면 높은 곳 아래에 매달린 자리로 옮긴다
+    """매달린 블록 2곳 ("매달린 블록을 먼저 빼야 인방이 풀린다" 학습용): 마당에 떨어진 1x2/1x1 블록을 앞면 높은 곳 아래로 옮긴다
     (블록 집합은 그대로)."""
     x0, y0, x1, y1 = box
     fallen = [b for b in g.blocks.values() if b.layer == 0 and b.type in ("1x2", "1x1")
@@ -307,9 +307,7 @@ def main():
     short = Counter({k: demand[k] - supply[k] for k in demand if demand[k] > supply[k]})
     rubble_need = short + Counter(RUBBLE_SURPLUS)
     rubble = build_rubble(rubble_need)
-    r = st.safe_order(old, 0)
-    if not r["ok"]:
-        r = st.safe_order(old, None)
+    assert st.safe_order(old)["ok"], "끝까지 해체하는 순서가 없음"
     save_json(out / "old.json", {"plot": 1, "blocks": old.to_list()})
     save_json(out / "new_A.json", {
         "plot": 1, "variant": "A", "footprint": [FW, FD], "brick_count": len(steps),
@@ -318,12 +316,11 @@ def main():
     save_json(out / "plot.json", {
         "plot": 1, "ring": 1, "grid_origin": [0, 0], "footprint": [FW, FD],
         "supply": dict(sorted(supply.items())), "variants": ["A"],
-        "unlock_tool": None, "opens_path_to": [], "max_supports": r["supports_used"],
+        "unlock_tool": None, "opens_path_to": [],
         "rubble": ["rubble_1"], "self_sufficient_A": True,
         "cam_before_after": {"pos": [0, 0, 0], "rot": [0, 0, 0], "fov": 50}})
     save_json(ROOT / "export" / "town" / "rubble_1.json", {"id": "rubble_1", "blocks": rubble.to_list()})
-    print(f"old {len(old.blocks)}  new_A {len(steps)}  rubble {len(rubble.blocks)}  "
-          f"supports {r['supports_used']}")
+    print(f"old {len(old.blocks)}  new_A {len(steps)}  rubble {len(rubble.blocks)}")
     print(f"부족(잔해에서 조달) {sum(short.values())}개 {len(short)}종: {dict(short)}")
     surplus = Counter({k: supply[k] - demand[k] for k in supply if supply[k] > demand[k]})
     print(f"잉여 {sum(surplus.values())}개 {len(surplus)}종")

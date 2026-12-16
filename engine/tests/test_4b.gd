@@ -48,20 +48,14 @@ func _run() -> void:
 	check(r == "pulled" and s.is_stable(), "위에 %s 가 얹힌 #%d → %s, 구조 안정 %s" % [str(above_before), under_id, r, s.is_stable()])
 	d.undo()
 
-	# 3. 위험 블록 → 잠김, 지지대 자리 힌트 → 지지대 세우면 뽑힘
+	# 3. 위험 블록 → 조준 시 붕괴 예측(빨강), 누르면 잠김 + 먼저 뺄 블록(노랑) 힌트
 	var risky_id := -1
 	for id in s.blocks:
-		if s.is_risky(id):
-			var h0 := s.hint_for_risky(id)
-			if h0.has("support"):
-				# 지지대 1개로 풀리는 경우만 (붕괴 덩어리가 하나로 이어진 경우)
-				s.add_support(h0["support"])
-				var ok1 := not s.is_risky(id)
-				s.remove_support(h0["support"])
-				if ok1:
-					risky_id = id
-					break
-	check(risky_id >= 0, "지지대로 풀 수 있는 위험 블록 존재 (#%d)" % risky_id)
+		# 되돌리기 한도(10) 안에서 원상복구까지 확인하려고 붕괴 덩어리가 작은 것을 고른다
+		if s.is_risky(id) and not s.hint_for_risky(id).is_empty() and s.collapse_set(id).size() <= 6:
+			risky_id = id
+			break
+	check(risky_id >= 0, "힌트가 있는 위험 블록 존재 (#%d)" % risky_id)
 	var fall := s.collapse_set(risky_id)
 	d.refresh_aim()
 	d.aim_field = f
@@ -73,19 +67,29 @@ func _run() -> void:
 	check(pred == fall, "붕괴 예측: 조준 시 빨강 흔들림 %d개 = 붕괴 집합 %d개" % [pred.size(), fall.size()])
 	r = d.try_pull(f, risky_id)
 	var h := s.hint_for_risky(risky_id)
-	check(r == "risky" and s.blocks.has(risky_id) and (h.has("support") or h.has("blocks")), "위험: #%d → %s, 힌트 %s" % [risky_id, r, str(h)])
-	if h.has("support"):
-		d.place_support(f, h["support"])
-		check(not s.is_risky(risky_id), "지지대 설치 후 #%d 위험 해제 (지지대 %d개)" % [risky_id, d.jack_count()])
-		r = d.try_pull(f, risky_id)
-		check(r == "pulled" and s.is_stable(), "지지대로 받친 뒤 뽑기 → %s, 구조 안정 %s" % [r, s.is_stable()])
-		# 받친 블록이 남아 있으니 지지대 회수는 잠겨야 한다
-		var cell: Vector3i = h["support"]
-		var rr: String = d.remove_support(f, cell)
-		check(rr == "locked" and s.supports.has(cell), "매달린 블록을 받친 지지대 회수 → %s (잠김)" % rr)
-		d.undo()
-		d.undo()
-		check(s.blocks.has(risky_id) and s.supports.is_empty() and d.jack_count() == 0, "되돌리기 2번: 뽑기·지지대 모두 원래대로")
+	var shown: Array = main.overlay.ids_in("hint")
+	shown.sort()
+	h.sort()
+	check(r == "risky" and s.blocks.has(risky_id) and shown == h, "위험: #%d → %s, 노랑 힌트 %d개 = 먼저 뺄 블록 %d개" % [risky_id, r, shown.size(), h.size()])
+	# 힌트 블록을 위에서부터 빼 가면 결국 위험이 풀린다
+	var n_hint_pulls := 0
+	var guard0 := 200
+	while s.is_risky(risky_id) and guard0 > 0:
+		guard0 -= 1
+		var hh := s.hint_for_risky(risky_id)
+		if hh.is_empty():
+			break
+		var best: int = hh[0]
+		for id in hh:
+			if s.layer(id) > s.layer(best):
+				best = id
+		if d.try_pull(f, best) == "pulled":
+			n_hint_pulls += 1
+	check(not s.is_risky(risky_id) and d.try_pull(f, risky_id) == "pulled" and s.is_stable(),
+		"힌트 블록 %d개를 뺀 뒤 #%d 뽑힘, 구조 안정" % [n_hint_pulls, risky_id])
+	while d.undo():
+		pass
+	check(s.blocks.has(risky_id) and s.is_risky(risky_id), "되돌리기로 원래대로")
 
 	# 4. 되돌리기는 최근 10개까지
 	var pulled: Array[int] = []
@@ -102,7 +106,7 @@ func _run() -> void:
 		n_undo += 1
 	check(n_undo == 10 and d.carried.size() == 2, "되돌리기 한도: %d번 되돌림, 남은 뽑은 블록 %d개" % [n_undo, d.carried.size()])
 
-	# 5. 끝까지 해체 (탐욕 순서를 게임 동작으로 재생): 지지대 max_supports 개 이하
+	# 5. 끝까지 해체 (탐욕 순서를 게임 동작으로 재생, 지지대 없음)
 	var steps := 0
 	var guard := 5000
 	while not s.blocks.is_empty() and guard > 0:
@@ -113,22 +117,11 @@ func _run() -> void:
 			if d.state_of(f, id) == "free" and s.layer(id) > top:
 				top = s.layer(id)
 				cand = id
-		if cand >= 0:
-			d.try_pull(f, cand)
-			steps += 1
-			continue
-		var placed := false
-		for id in s.blocks:
-			if s.is_risky(id):
-				var hh := s.hint_for_risky(id)
-				if hh.has("support"):
-					d.place_support(f, hh["support"])
-					placed = true
-					break
-		if not placed:
+		if cand < 0:
 			break
-	check(s.blocks.is_empty() and d.supports_placed == 0,
-		"게임 동작으로 끝까지 해체: 남은 %d개, 뽑기 %d번, 지지대 %d개 (규칙 B 에서는 0개로 가능)" % [s.blocks.size(), steps, d.supports_placed])
+		d.try_pull(f, cand)
+		steps += 1
+	check(s.blocks.is_empty(), "게임 동작으로 끝까지 해체: 남은 %d개, 뽑기 %d번" % [s.blocks.size(), steps])
 
 	print("\n%s: 실패 %d" % ["OK" if fails == 0 else "NG", fails])
 	quit(1 if fails else 0)

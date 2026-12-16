@@ -6,9 +6,6 @@ var _cross: Control
 var _aim_text := "-"
 var _counts: Control
 var _carried := 0
-var _jacks := 0
-var _jacks_used := 0
-var _jacks_n := 0
 
 
 func _ready() -> void:
@@ -23,7 +20,7 @@ func _ready() -> void:
 	_label.add_theme_constant_override("outline_size", 4)
 	_label.visible = false
 	add_child(_label)
-	# 왼쪽 아래: 뽑은 블록 수, 지지대 (세운 수 / 별 기준 n). 글자 대신 아이콘 + 숫자
+	# 왼쪽 아래: 뽑은 블록 수. 글자 대신 아이콘 + 숫자
 	_counts = Control.new()
 	_counts.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_counts.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -37,11 +34,8 @@ func _draw_cross() -> void:
 	_cross.draw_circle(c, 2.2, Color(1, 1, 1, 0.9))
 
 
-func set_counts(carried: int, jacks_now: int, jacks_used: int, jacks_n: int) -> void:
+func set_counts(carried: int) -> void:
 	_carried = carried
-	_jacks = jacks_now
-	_jacks_used = jacks_used
-	_jacks_n = jacks_n
 	_counts.queue_redraw()
 
 
@@ -54,14 +48,6 @@ func _draw_counts() -> void:
 	_counts.draw_rect(Rect2(base + Vector2(0, -16), Vector2(30, 18)), Color(0.85, 0.42, 0.33))
 	_counts.draw_string_outline(font, base + Vector2(40, 0), str(_carried), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, shadow)
 	_counts.draw_string(font, base + Vector2(40, 0), str(_carried), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
-	# 지지대 아이콘 (T 모양)
-	var j := base + Vector2(130, 0)
-	var jc := Color(0.95, 0.62, 0.15) if _jacks_used <= _jacks_n else Color(1.0, 0.35, 0.25)
-	_counts.draw_rect(Rect2(j + Vector2(0, -18), Vector2(22, 5)), jc)
-	_counts.draw_rect(Rect2(j + Vector2(8, -13), Vector2(6, 15)), jc)
-	var t := "%d  (%d/%d)" % [_jacks, _jacks_used, _jacks_n]
-	_counts.draw_string_outline(font, j + Vector2(32, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, shadow)
-	_counts.draw_string(font, j + Vector2(32, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, jc)
 
 
 func set_aim(field: BrickField, id: int) -> void:

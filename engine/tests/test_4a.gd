@@ -5,6 +5,7 @@ extends SceneTree
 ## 3. 맨 위 블록을 위에서 레이캐스트하면 그 블록 id 가 잡힌다 (콜리전 ↔ id 매핑)
 ## 4. 플레이어가 그 블록을 조준하면 aim_changed 가 그 id 를 낸다
 ## 5. 블록 1단(0.228 m) 높이는 걸어서 자동으로 올라선다, 2단(0.456 m)은 막힌다
+## 6. 더블점프 스킬: 켜면 공중 점프 1번으로 더 높이 오르고, 끄면 공중 점프가 안 된다
 
 var fails := 0
 
@@ -113,6 +114,33 @@ func _run() -> void:
 		check(climbed == case[1], "%d단 높이 오르기: y=%.3f, 올라감=%s (기대 %s)" % [layers, y, climbed, case[1]])
 		body.free()
 		await physics_frame
+
+	# 6. 더블점프
+	var peaks := {}
+	var skills: Node = root.get_node("Skills")  # autoload (--script 로 실행한 스크립트에서는 전역 이름을 못 씀)
+	for mode in ["single", "double", "double_off"]:
+		skills.double_jump = mode != "double_off"
+		player.velocity = Vector3.ZERO
+		player.global_position = Vector3(11.0, 0.02, 11.2)
+		for i in 10:
+			await physics_frame
+		var y0 := player.global_position.y
+		var top := y0
+		var jumped: bool = player.try_jump()
+		var second := false
+		for i in 150:
+			await physics_frame
+			top = maxf(top, player.global_position.y)
+			if mode != "single" and not second and player.velocity.y <= 0.0 and i > 2:
+				second = true
+				peaks[mode + "_air"] = player.try_jump()
+		peaks[mode] = top - y0
+		check(jumped, "%s: 바닥 점프 성공" % mode)
+	skills.double_jump = true
+	check(peaks["double_air"] and peaks["double"] > peaks["single"] * 1.8,
+		"더블점프 켬: 공중 점프 %s, 최고 %.2f m (한 번 %.2f m)" % [peaks["double_air"], peaks["double"], peaks["single"]])
+	check(not peaks["double_off_air"] and absf(peaks["double_off"] - peaks["single"]) < 0.03,
+		"더블점프 끔: 공중 점프 %s, 최고 %.2f m" % [peaks["double_off_air"], peaks["double_off"]])
 
 	print("\n%s: 실패 %d" % ["OK" if fails == 0 else "NG", fails])
 	quit(1 if fails else 0)

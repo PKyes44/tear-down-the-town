@@ -56,8 +56,8 @@ func _initialize() -> void:
 		check(ab_ok, "k=%d 위 칸 블록 %d건 일치" % [snap["k"], snap["above"].size()])
 	var s2 := BrickStructure.new(old["blocks"])
 	var t1 := Time.get_ticks_msec()
-	var res := s2.safe_order(int(fx["max_supports"]))
-	check(res["ok"] and res["order"].size() == old["blocks"].size(),
-		"지지대 %d개 이하로 끝까지 해체: ok=%s, 지지대 %d개 (Python %d개), %d ms" % [fx["max_supports"], res["ok"], res["supports_used"], fx["python_supports_used"], Time.get_ticks_msec() - t1])
+	var res := s2.safe_order()
+	check(res["ok"] and res["order"].size() == old["blocks"].size() and res["ok"] == fx["python_safe_order_ok"],
+		"무너뜨리지 않고 끝까지 해체: ok=%s (Python %s), %d ms" % [res["ok"], fx["python_safe_order_ok"], Time.get_ticks_msec() - t1])
 	print("\n%s: 실패 %d" % ["OK" if fails == 0 else "NG", fails])
 	quit(1 if fails else 0)

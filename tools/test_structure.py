@@ -64,7 +64,7 @@ def cantilever() -> Grid:
     ])
 
 
-def show(name, g, expect_stable, expect_ok0, expect_sup):
+def show(name, g, expect_stable, expect_ok):
     unstable = st.unstable_blocks(g)
     print(f"\n[{name}] 블록 {len(g.blocks)}개")
     print(f"  안정: {not unstable}  떠 있는 블록: {unstable}")
@@ -76,11 +76,9 @@ def show(name, g, expect_stable, expect_ok0, expect_sup):
     print(f"  위험 블록: {sorted(risky)}  " +
           "  ".join(f"{r}->무너짐 {sorted(st.collapse_set(g, r))}" for r in sorted(risky)))
     print(f"  뽑기 가능: {sorted(b for b in g.blocks if st.is_pullable(g, b))}")
-    r0 = st.safe_order(g, 0)
-    r = r0 if r0["ok"] else st.safe_order(g, None)
-    print(f"  지지대 없이 해체: {r0['ok']}  필요 지지대: {r['supports_used']}  순서: {r['order']}")
-    assert r0["ok"] == expect_ok0, name
-    assert r["ok"] and r["supports_used"] == expect_sup, name
+    r = st.safe_order(g)
+    print(f"  끝까지 해체: {r['ok']}  순서: {r['order']}")
+    assert r["ok"] == expect_ok, name
 
 
 def test_rotation():
@@ -94,10 +92,10 @@ def test_rotation():
 
 if __name__ == "__main__":
     test_rotation()
-    show("1) 정상 탑", tower(), True, True, 0)
-    show("2) 떠 있는 블록", floating(), False, None, None)
+    show("1) 정상 탑", tower(), True, True)
+    show("2) 떠 있는 블록", floating(), False, None)
     # 규칙 B(2026-12-17): 매달린 블록 5 를 먼저 빼면 되므로 지지대 없이 해체 가능.
     # 연결 그래프에는 항상 단절점이 아닌 블록이 있으므로, 규칙 B 에서는 지지대 없이 끝까지 해체할 수 있다.
-    show("3) 아치(인방) + 매달린 블록", lintel(), True, True, 0)
-    show("4) 캔틸레버", cantilever(), True, True, 0)
+    show("3) 아치(인방) + 매달린 블록", lintel(), True, True)
+    show("4) 캔틸레버", cantilever(), True, True)
     print("\n전부 통과")

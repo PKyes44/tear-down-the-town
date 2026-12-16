@@ -15,7 +15,8 @@ signal aim_changed(field: BrickField, block_id: int)
 var aim_field: BrickField = null
 var _cam_y := 0.0  ## 카메라 기본 높이. 올라설 때 카메라만 부드럽게 따라 올라간다
 var aim_id := -1
-var aim_point := Vector3.ZERO  ## 조준 레이가 닿은 점 (지지대 위치 고를 때)
+var aim_point := Vector3.ZERO  ## 조준 레이가 닿은 점
+var _air_jumps_left := 0  ## 이번 체공에서 남은 공중 점프 (더블점프 스킬)
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 
@@ -50,15 +51,29 @@ func _physics_process(dt: float) -> void:
 	velocity.x = dir.x * walk_speed
 	velocity.z = dir.z * walk_speed
 	if is_on_floor():
-		if Input.is_action_just_pressed("jump"):
-			velocity.y = jump_speed
+		_air_jumps_left = Skills.air_jumps if Skills.double_jump else 0
 	else:
 		velocity.y -= _gravity * dt
+	if Input.is_action_just_pressed("jump"):
+		try_jump()
 	cam.position.y = move_toward(cam.position.y, _cam_y, 1.6 * dt)
 	if is_on_floor():
 		_try_step(dt)
 	move_and_slide()
 	update_aim()
+
+
+func try_jump() -> bool:
+	## 바닥이면 점프, 공중이면 더블점프 스킬이 있을 때 남은 횟수만큼 한 번 더.
+	if is_on_floor():
+		velocity.y = jump_speed
+		_air_jumps_left = Skills.air_jumps if Skills.double_jump else 0
+		return true
+	if Skills.double_jump and _air_jumps_left > 0:
+		velocity.y = jump_speed
+		_air_jumps_left -= 1
+		return true
+	return false
 
 
 func _try_step(dt: float) -> void:

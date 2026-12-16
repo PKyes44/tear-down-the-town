@@ -47,10 +47,10 @@ structure.py:
 - is_stable(blocks): 모든 블록이 바닥까지 지지 경로를 가지는지
 - risky_blocks(blocks): 빼면 다른 블록이 불안정해지는 블록 목록 (엔진의 붕괴 예측선과 같은 로직)
 - collapse_set(blocks, removed_id): 그 블록을 빼면 무너지는 블록 집합
-- safe_order_exists(blocks, supports_allowed=0): 무너뜨리지 않고 끝까지 해체하는 순서가 존재하는지, 최소 지지대 수 (뽑기 = 빼도 무너지는 블록이 없는 블록, 2026-12-17)
+- safe_order_exists(blocks): 무너뜨리지 않고 끝까지 해체하는 순서가 존재하는지 (뽑기 = 빼도 무너지는 블록이 없는 블록, 지지대 없음, 2026-12-17)
 validate_plot.py: CLAUDE.md 10장 validate_plot 항목 전부.
 테스트 구조 4개로 검증 결과를 보여줘라:
-1) 정상 탑 2) 떠 있는 블록 3) 아치 (지지대 1개 필요) 4) 캔틸레버 (뜯는 순서가 중요)
+1) 정상 탑 2) 떠 있는 블록 3) 아치 + 매달린 블록 (매달린 블록 먼저) 4) 캔틸레버 (뜯는 순서가 중요)
 같은 로직을 엔진(GDScript/C#)으로 옮길 수 있게, 의사코드 주석을 남겨라.
 ```
 
@@ -78,7 +78,7 @@ OK 후 생성:
 - aging.py 파라미터: 상태 분포 dirty [40]% / cracked [15]% / broken [10]%, 접착 블록 [n]%, 이끼 마스크, 기울기 없음
 - 빈 자리(빠진 블록) [5]%로 폐허 느낌을 내되 구조는 안정 상태 유지
 validate_plot.py 실행 → 정면, 3/4, 층별 단면, 위험 블록 하이라이트 렌더 → 열기.
-필요한 최소 지지대 수와 위험 블록 비율을 출력해라.
+위험 블록 비율을 출력해라.
 ```
 
 ## B5. 설계안 A/B/C (부지마다, 설계안 하나당 새 세션)
@@ -122,10 +122,10 @@ t_clean 1.5, t_glue 6.0, t_broken 10.0, xp_per_level "300+20k", sp_per_plot 2
 실패 항목은 고치지 말고 원인 후보와 함께 보고해라.
 ```
 
-## B8. 공구, 작업대, 지지대 (하나씩)
+## B8. 공구, 작업대 (하나씩)
 
 ```
-/blender/props/[lever | cart | mallet | support_jack | scaffold | conveyor | mobile_bench | mold_press |
+/blender/props/[lever | cart | mallet | scaffold | conveyor | mobile_bench | mold_press |
                 wash_station | sand_station | glue_station | paint_station | grinder | sign_board | cork_board].py
 카툰 비율, 큰 실루엣, 손잡이는 굵게. 프리미티브 + 베벨 + Mirror만. 삼각형 ≤ [3,000], 팔레트 아틀라스 UV.
 움직이는 부분(바퀴, 컨베이어 벨트, 잭 손잡이, 분쇄기 입구)은 별도 오브젝트로 나누고 피벗을 맞춰라.
@@ -138,7 +138,7 @@ t_clean 1.5, t_glue 6.0, t_broken 10.0, xp_per_level "300+20k", sp_per_plot 2
 ```
 /blender/props/fp_hands.py: 카툰 장갑손 (손가락 4개, 뭉툭하게), 삼각형 ≤ [4,000].
 본: 손목 + 손가락 묶음 3개.
-포즈/액션: 기본, 블록 쥐기, 뽑기(당김), 놓기, 문지르기(세척·사포), 길게 누르기(통제 붕괴), 지지대 세우기.
+포즈/액션: 기본, 블록 쥐기, 뽑기(당김), 놓기, 문지르기(세척·사포), 길게 누르기(통제 붕괴).
 1인칭 카메라 구도로 각 포즈를 렌더하고 열어라. 액션 이름은 hands_[action].
 ```
 
@@ -202,7 +202,6 @@ Eevee 프리뷰 → 내 OK → Cycles 최종, 1920×1080.
 B2 structure.py 로직을 [GDScript | C#]으로 옮겨라.
 - 조준한 블록: risky면 빨강 흔들림 + 붕괴 예정 블록 하이라이트 (붕괴 예측선, 항상 켜짐)
 - risky 블록은 뽑기 잠금 → 누르면 "먼저 뜯을 블록" 하이라이트
-- 지지대 설치: 대상 블록 아래 격자에 지지대를 세우면 risky 판정 해제
 - 통제 붕괴: 토글 + 길게 누르기 → 실행 전 예상 결과 패널(아이콘: 금 n, 파손 n, +n분)
 - 손상 계산은 CLAUDE.md 2장 공식 (현재 스킬 수치를 입력으로)
 - 무너지는 블록만 물리 ON (최대 80개, 1.5초 후 정지 → 인스턴스로 되돌림)

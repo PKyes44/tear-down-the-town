@@ -1,7 +1,6 @@
 {
  "_note": "MVP 소형 맵 (약 30x30 m) 배치. origin_m = 필드의 격자 (0,0,0) 칸 모서리의 월드 좌표 (Godot, m). 격자 +y 는 월드 -Z.",
  "ground_size_m": [30, 30],
- "plot_json": "res://data/plots/plot_1/plot.json",
  "player_spawn_m": [0, 0.05, 11],
  "fields": [
   {"id": "plot_1", "data": "res://data/plots/plot_1/old.json", "origin_m": [-3.99, 0, 3.61], "aged": true},

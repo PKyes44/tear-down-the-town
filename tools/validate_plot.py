@@ -72,7 +72,7 @@ def build_grid(rep: Report, tag: str, blocks: list[Block]) -> Grid | None:
     return g if not errors else None
 
 
-def validate_old(rep: Report, old: dict, fp, max_supports) -> None:
+def validate_old(rep: Report, old: dict, fp) -> None:
     blocks = [Block.from_dict(d) for d in old["blocks"]]
     rep.metrics["old_blocks"] = len(blocks)
     rep.info("old: 블록 수", str(len(blocks)))
@@ -93,17 +93,10 @@ def validate_old(rep: Report, old: dict, fp, max_supports) -> None:
     rep.metrics["risky_ratio"] = round(ratio, 4)
     rep.info("old: 위험 블록 비율", f"{len(risky)}/{len(blocks)} = {ratio:.1%}")
 
-    r0 = st.safe_order(g, 0)
-    rep.metrics["order_without_supports"] = r0["ok"]
-    rep.info("old: 지지대 없이 해체 가능", "예" if r0["ok"] else f"아니오 (막힌 블록 {len(r0['stuck_at'])}개)")
-    r = r0 if r0["ok"] else st.safe_order(g, None)
-    rep.metrics["supports_needed"] = r["supports_used"]
-    rep.metrics["star1_n"] = r["supports_used"]
-    limit = "무제한" if max_supports is None else f"{max_supports}개"
-    ok = r["ok"] and (max_supports is None or r["supports_used"] <= max_supports)
-    rep.check(f"old: 해체 순서 존재 (지지대 {limit} 이하)", ok,
-              f"필요 지지대 {r['supports_used']}개 (동시 최대 {r['supports_peak']}개, 탐욕법 상한)")
-    rep.info("old: 별 ① 기준 n", f"지지대 {r['supports_used']}개 이하")
+    # 규칙 B (2026-12-17): 위험하지 않은 블록부터 빼면 지지대 없이 항상 끝까지 해체된다. 데이터 오류 검출용 확인.
+    r = st.safe_order(g)
+    rep.check("old: 무너뜨리지 않고 끝까지 해체하는 순서 존재", r["ok"],
+              "" if r["ok"] else f"막힌 블록 {len(r['stuck_at'])}개")
 
 
 def validate_new(rep: Report, path: Path, plot: dict) -> None:
@@ -140,7 +133,7 @@ def main(argv=None) -> int:
     rep = Report()
     plot = load_json(d / "plot.json")
     fp = tuple(plot["footprint"])
-    validate_old(rep, load_json(d / "old.json"), fp, plot.get("max_supports"))
+    validate_old(rep, load_json(d / "old.json"), fp)
     for p in sorted(d.glob("new_*.json")):
         validate_new(rep, p, plot)
     # 자급 규칙 (2026-12-17): 철거한 블록 = 설계안 A 블록, 종류·색까지 같음

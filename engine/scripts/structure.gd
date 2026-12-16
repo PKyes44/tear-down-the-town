@@ -3,11 +3,11 @@ extends RefCounted
 ## 구조 판정. blender/lib/structure.py 를 그대로 옮겼다 (같은 규칙, tests/test_4b.gd 가 Python 결과와 비교).
 ##
 ## 1. 접촉: 블록 A(층 L)의 아랫면 접촉 칸과 블록 B(층 L-1)의 윗면 접촉 칸이 겹치면 A-B 연결 (양방향).
-## 2. 접지: 층 0 블록, 그리고 임시 지지대가 받치는 블록은 바닥(GROUND)과 연결.
+## 2. 접지: 층 0 블록은 바닥(GROUND)과 연결. (지지대는 2026-12-17 게임에서 삭제)
 ## 3. 위험 블록 = 바닥 노드를 포함한 연결 그래프의 단절점. 빼면 다른 블록이 바닥과 끊긴다.
 ## 4. 뽑기 가능 = 위험 블록이 아니다 (2026-12-17 규칙 B). 위에 얹혀 있어도 아무것도 무너지지 않으면 뽑힌다.
 ##    이전 규칙(윗칸이 비어야 뽑기)은 is_top_free 로 남겨 둔다 (정보용).
-## 지지대 칸 (x, y, layer) = 칸 (x, y) 아래에서 세워 layer 에 있는 블록을 받친다.
+##    위험 블록은 무너질 블록 중 위험하지 않은 것부터 빼면 풀린다 (그런 블록은 항상 있다).
 
 const GROUND := -1
 const SLOPES := ["slope", "slope12"]
@@ -15,7 +15,6 @@ const ARCHES := ["arch", "arch6"]
 
 var blocks := {}        ## id -> Dictionary {type, color, pos:Vector3i, rot, ...원본 키}
 var occ := {}           ## Vector3i(x, y, layer) -> id
-var supports := {}      ## Vector3i 칸 -> true
 var _cells := {}        ## id -> Array[Vector2i]
 var _bottom := {}       ## id -> Dictionary(Vector2i -> true)
 var _top := {}          ## id -> Dictionary(Vector2i -> true)
@@ -76,18 +75,6 @@ func _link(a: int, b: int) -> void:
 	_adj[b][a] = true
 
 
-func _relink_ground(id: int) -> void:
-	## 지지대가 바뀐 블록의 바닥 연결만 다시 계산.
-	if not blocks.has(id):
-		return
-	var grounded := neighbors(id).has(GROUND)
-	if grounded:
-		_link(id, GROUND)
-	else:
-		_adj[id].erase(GROUND)
-		_adj[GROUND].erase(id)
-
-
 func remove_block(id: int) -> Dictionary:
 	var b: Dictionary = blocks[id]
 	var L := pos_of(b).z
@@ -108,50 +95,12 @@ func layer(id: int) -> int:
 	return pos_of(blocks[id]).z
 
 
-func add_support(cell: Vector3i) -> void:
-	supports[cell] = true
-	if occ.has(cell):
-		_relink_ground(occ[cell])
-	_dirty = true
-
-
-func remove_support(cell: Vector3i) -> void:
-	supports.erase(cell)
-	if occ.has(cell):
-		_relink_ground(occ[cell])
-	_dirty = true
-
-
-func supports_under(id: int) -> Array[Vector3i]:
-	## 이 블록을 받치는 지지대 칸들.
-	var out: Array[Vector3i] = []
-	var L := layer(id)
-	for c in _bottom[id]:
-		var k := Vector3i(c.x, c.y, L)
-		if supports.has(k):
-			out.append(k)
-	return out
-
-
-func drop_orphan_supports() -> Array[Vector3i]:
-	## 받치던 블록이 빠진 지지대 칸 (Python safe_order 와 같이 자동 회수). 지우고 목록을 돌려준다.
-	var gone: Array[Vector3i] = []
-	for k in supports.keys():
-		if not occ.has(k):
-			gone.append(k)
-	for k in gone:
-		supports.erase(k)
-	if not gone.is_empty():
-		_dirty = true
-	return gone
-
-
 func neighbors(id: int) -> Array[int]:
 	## id 와 연결된 블록 (GROUND 포함).
 	var out := {}
 	var L := layer(id)
 	for c in _bottom[id]:
-		if L == 0 or supports.has(Vector3i(c.x, c.y, L)):
+		if L == 0:
 			out[GROUND] = true
 		if L > 0:
 			var o = occ.get(Vector3i(c.x, c.y, L - 1))
@@ -284,103 +233,35 @@ func blocks_above(id: int) -> Array[int]:
 	return arr
 
 
-func support_cell_for(id: int, prefer := Vector2i(-99999, -99999)) -> Variant:
-	## 이 블록 아래 지지대를 세울 칸: 아랫면 접촉 칸 중 바로 아래가 비고 지지대가 없는 칸.
-	## prefer 에 가장 가까운 칸을 고른다. 없으면 null.
-	var L := layer(id)
-	if L == 0:
-		return null
-	var cand: Array[Vector2i] = []
-	for c in _bottom[id]:
-		if not occ.has(Vector3i(c.x, c.y, L - 1)) and not supports.has(Vector3i(c.x, c.y, L)):
-			cand.append(c)
-	if cand.is_empty():
-		return null
-	cand.sort_custom(func(a, b): return a.distance_squared_to(prefer) < b.distance_squared_to(prefer) if prefer.x > -99999 else (a.x < b.x or (a.x == b.x and a.y < b.y)))
-	return Vector3i(cand[0].x, cand[0].y, L)
-
-
-func support_base_layer(cell: Vector3i) -> int:
-	## 지지대가 서는 높이: 칸 (x, y) 에서 cell.z 아래로 처음 막힌 층의 바로 위 (없으면 0 = 땅).
-	for L in range(cell.z - 1, -1, -1):
-		if occ.has(Vector3i(cell.x, cell.y, L)):
-			return L + 1
-	return 0
-
-
-func hint_for_risky(id: int) -> Dictionary:
-	## 위험 블록을 눌렀을 때 보여줄 "먼저 할 일" 두 가지 (있는 것만):
-	##   blocks  = 무너질 블록 중 지금 뺄 수 있는 블록 (먼저 빼면 하중이 줄어든다)
-	##   support = 무너질 덩어리의 가장 낮은 블록 아래 지지대 자리 (세우면 이 블록을 바로 뺄 수 있다)
-	var fall := collapse_set(id)
-	var out := {}
-	var first: Array[int] = []
-	for f in fall:
+func hint_for_risky(id: int) -> Array[int]:
+	## 위험 블록을 눌렀을 때 "먼저 뺄 블록": 무너질 블록 중 지금 뺄 수 있는 블록.
+	var out: Array[int] = []
+	for f in collapse_set(id):
 		if not is_risky(f):
-			first.append(f)
-	if not first.is_empty():
-		out["blocks"] = first
-	fall.sort_custom(func(a, b): return layer(a) < layer(b))
-	for f in fall:
-		var cell = support_cell_for(f)
-		if cell != null:
-			out["support"] = cell
-			out["for"] = f
-			break
+			out.append(f)
 	return out
 
 
-func safe_order(max_supports: int) -> Dictionary:
-	## structure.safe_order 의 탐욕 절차 (검증용). 이 구조를 바꾸므로 복사본에서 부른다.
+func safe_order() -> Dictionary:
+	## structure.safe_order 의 탐욕 절차 (검증용): 위험하지 않은 블록 중 가장 높은 층부터. 이 구조를 바꾼다.
 	var order: Array[int] = []
-	var used := 0
 	while not blocks.is_empty():
 		var r := risky()
-		var cand: Array[int] = []
+		var b0 := -1
+		var top := -1
 		for b in blocks:
-			if not r.has(b):
-				cand.append(b)
-		if not cand.is_empty():
-			var top := -1
-			for b in cand:
-				top = maxi(top, layer(b))
-			var b0 := -1
-			for b in cand:
-				if layer(b) == top:
-					b0 = b
-					break
-			remove_block(b0)
-			order.append(b0)
-			drop_orphan_supports()
-			continue
-		if used >= max_supports:
-			return {"ok": false, "order": order, "supports_used": used, "left": blocks.size()}
-		var placed := false
-		var pulls: Array[int] = []
-		for b in blocks:
-			pulls.append(b)
-		pulls.sort_custom(func(a, b): return layer(a) > layer(b))
-		for rb in pulls:
-			var fall := collapse_set(rb)
-			fall.sort_custom(func(a, b): return layer(a) < layer(b))
-			for f in fall:
-				var cell = support_cell_for(f)
-				if cell != null:
-					add_support(cell)
-					used += 1
-					placed = true
-					break
-			if placed:
-				break
-		if not placed:
-			return {"ok": false, "order": order, "supports_used": used, "left": blocks.size()}
-	return {"ok": true, "order": order, "supports_used": used, "left": 0}
+			if not r.has(b) and layer(b) > top:
+				top = layer(b)
+				b0 = b
+		if b0 < 0:
+			return {"ok": false, "order": order, "left": blocks.size()}
+		remove_block(b0)
+		order.append(b0)
+	return {"ok": true, "order": order, "left": 0}
 
 
 func duplicate_structure() -> BrickStructure:
 	var s := BrickStructure.new()
 	for id in blocks:
 		s.add_block(blocks[id])
-	for k in supports:
-		s.supports[k] = true
 	return s

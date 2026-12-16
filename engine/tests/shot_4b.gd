@@ -45,24 +45,14 @@ func _run() -> void:
 	var s := f.structure
 	var risky_id := -1
 	for id in s.blocks:
-		if s.is_risky(id) and s.layer(id) >= 3 and s.layer(id) <= 14:
-			var h0 := s.hint_for_risky(id)
-			if h0.has("support"):
-				s.add_support(h0["support"])
-				var ok1 := not s.is_risky(id)
-				s.remove_support(h0["support"])
-				if ok1:
-					risky_id = id
-					break
+		if s.is_risky(id) and s.layer(id) >= 3 and s.layer(id) <= 14 and not s.hint_for_risky(id).is_empty():
+			risky_id = id
+			break
 	print("risky ", risky_id)
 	look_at_block(f, risky_id, 1.6, true)
 	await snap("4b_1_risky_predict")
 	d.try_pull(f, risky_id)
-	await snap("4b_2_risky_hint_support")
-	var h := s.hint_for_risky(risky_id)
-	d.place_support(f, h["support"])
-	d.refresh_aim()
-	await snap("4b_3_support_placed")
+	await snap("4b_2_risky_hint")
 	# 규칙 B: 위가 막혀 있어도 무너지지 않으면 중간에서 뽑힌다
 	var mid := -1
 	for id in s.blocks:
@@ -71,5 +61,5 @@ func _run() -> void:
 			break
 	look_at_block(f, mid, 1.8)
 	d.try_pull(f, mid)
-	await snap("4b_4_pull_from_middle")
+	await snap("4b_3_pull_from_middle")
 	quit()

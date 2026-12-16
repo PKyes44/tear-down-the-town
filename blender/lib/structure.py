@@ -29,13 +29,13 @@ except ImportError:  # 스크립트로 직접 실행할 때
 GROUND = -1
 
 
-def build_graph(g: Grid, supports: set[tuple[int, int, int]] = frozenset()) -> dict[int, set[int]]:
+def build_graph(g: Grid) -> dict[int, set[int]]:
     """블록 id -> 연결된 블록 id 집합. GROUND(-1) 노드 포함.
 
     의사코드:
       for b in blocks:
         for (x,y) in b.bottom_contact:
-          if b.layer == 0 or (x,y,b.layer) in supports: link(b, GROUND)
+          if b.layer == 0: link(b, GROUND)
           o = occ[x, y, b.layer-1]
           if o and (x,y) in o.top_contact: link(b, o)
     """
@@ -45,7 +45,7 @@ def build_graph(g: Grid, supports: set[tuple[int, int, int]] = frozenset()) -> d
     for b in g.blocks.values():
         L = b.layer
         for x, y in b.bottom_contact():
-            if L == 0 or (x, y, L) in supports:
+            if L == 0:
                 adj[b.id].add(GROUND); adj[GROUND].add(b.id)
             if L > 0:
                 o = g.occ.get((x, y, L - 1))
@@ -80,14 +80,14 @@ def _reach_from_ground(adj: dict[int, set[int]], removed: set[int] = frozenset()
     return seen
 
 
-def unstable_blocks(g: Grid, supports=frozenset()) -> list[int]:
+def unstable_blocks(g: Grid) -> list[int]:
     """바닥까지 경로가 없는 블록 (떠 있는 블록)."""
-    reach = _reach_from_ground(build_graph(g, supports))
+    reach = _reach_from_ground(build_graph(g))
     return sorted(set(g.blocks) - reach)
 
 
-def is_stable(g: Grid, supports=frozenset()) -> bool:
-    return not unstable_blocks(g, supports)
+def is_stable(g: Grid) -> bool:
+    return not unstable_blocks(g)
 
 
 def _articulation_points(adj: dict[int, set[int]]) -> set[int]:
@@ -125,17 +125,17 @@ def _articulation_points(adj: dict[int, set[int]]) -> set[int]:
     return aps
 
 
-def risky_blocks(g: Grid, supports=frozenset()) -> set[int]:
+def risky_blocks(g: Grid) -> set[int]:
     """빼면 다른 블록이 무너지는 블록 (엔진의 붕괴 예측선과 같은 로직).
 
     의사코드: 바닥 노드를 포함한 연결 그래프의 단절점. 바닥 노드 자신은 제외.
     """
-    return _articulation_points(build_graph(g, supports))
+    return _articulation_points(build_graph(g))
 
 
-def collapse_set(g: Grid, removed_id: int, supports=frozenset()) -> set[int]:
+def collapse_set(g: Grid, removed_id: int) -> set[int]:
     """removed_id 를 빼면 무너지는 블록 집합 (removed_id 자신 제외)."""
-    adj = build_graph(g, supports)
+    adj = build_graph(g)
     reach = _reach_from_ground(adj, {removed_id})
     return set(g.blocks) - reach - {removed_id}
 
@@ -146,83 +146,40 @@ def is_top_free(g: Grid, bid: int) -> bool:
     return all((x, y, b.layer + 1) not in g.occ for x, y in b.cells())
 
 
-def is_pullable(g: Grid, bid: int, supports=frozenset(), risky: set[int] | None = None) -> bool:
+def is_pullable(g: Grid, bid: int, risky: set[int] | None = None) -> bool:
     """빼도 무너지는 블록이 없으면 뽑을 수 있다 (= 위험 블록이 아님). risky 를 넘기면 다시 계산하지 않는다."""
     if risky is None:
-        risky = risky_blocks(g, supports)
+        risky = risky_blocks(g)
     return bid not in risky
 
 
-def _support_cell_for(g: Grid, bid: int, supports) -> tuple[int, int, int] | None:
-    """블록 아래에 지지대를 세울 수 있는 칸: 아랫면 접촉 칸 중 바로 아래가 비어 있는 칸."""
-    b = g.blocks[bid]
-    if b.layer == 0:
-        return None
-    for x, y in sorted(b.bottom_contact()):
-        if (x, y, b.layer - 1) not in g.occ and (x, y, b.layer) not in supports:
-            return (x, y, b.layer)
-    return None
-
-
-def safe_order(g: Grid, supports_allowed: int | None = 0) -> dict:
-    """무너뜨리지 않고 끝까지 해체하는 순서를 찾는다 (탐욕법).
+def safe_order(g: Grid) -> dict:
+    """무너뜨리지 않고 끝까지 해체하는 순서를 찾는다 (탐욕법, 지지대 없음 — 2026-12-17 삭제).
 
     매 단계: 위험하지 않은 블록 중 가장 높은 층부터 뺀다 (플레이어가 손 닿는 위쪽부터 정리하는 흐름).
-    막히면(남은 블록이 전부 위험) 지지대를 세운다:
-      위험 블록 r 의 붕괴 집합에서 가장 낮은 블록 아래에 지지대 1개.
-    지지대 개수는 탐욕법 결과라 최소의 상한이다 (정확한 최소는 아님).
-    지지대는 받치던 블록이 빠지면 함께 회수된다.
+    바닥과 연결된 그래프에는 단절점이 아닌 블록이 항상 있으므로 막히지 않는 것이 정상이다.
 
-    반환: {"ok", "order", "supports_used", "supports_peak", "stuck_at"}
+    반환: {"ok", "order", "stuck_at"}
     """
     g = g.copy()
-    supports: set[tuple[int, int, int]] = set()
     order: list[int] = []
-    used = peak = 0
     while g.blocks:
-        risky = risky_blocks(g, supports)
+        risky = risky_blocks(g)
         cand = [b for b in g.blocks if b not in risky]
-        if cand:
-            top = max(g.blocks[b].layer for b in cand)
-            batch = [b for b in cand if g.blocks[b].layer == top]
-            # 같은 층 후보를 한 번에 빼 본다. 안정이 깨지면 1개만 뺀다.
-            trial = g.copy()
-            for b in batch:
-                trial.remove(b)
-            trial_sup = {s for s in supports if trial.occ.get(s) is not None}
-            if len(batch) > 1 and not is_stable(trial, trial_sup):
-                batch = batch[:1]
-            for b in batch:
-                g.remove(b)
-                order.append(b)
-            supports = {s for s in supports if g.occ.get(s) is not None}
-            continue
-        # 막힘
-        if supports_allowed is not None and used >= supports_allowed:
-            return {"ok": False, "order": order, "supports_used": used,
-                    "supports_peak": peak, "stuck_at": sorted(g.blocks)}
-        placed = False
-        for r in sorted(g.blocks, key=lambda b: -g.blocks[b].layer):
-            fall = collapse_set(g, r, supports)
-            for f in sorted(fall, key=lambda b: g.blocks[b].layer):
-                cell = _support_cell_for(g, f, supports)
-                if cell:
-                    supports.add(cell); used += 1; peak = max(peak, len(supports))
-                    placed = True
-                    break
-            if placed:
-                break
-        if not placed:
-            return {"ok": False, "order": order, "supports_used": used,
-                    "supports_peak": peak, "stuck_at": sorted(g.blocks)}
-    return {"ok": True, "order": order, "supports_used": used,
-            "supports_peak": peak, "stuck_at": []}
-
-
-def safe_order_exists(g: Grid, supports_allowed: int | None = 0) -> tuple[bool, int]:
-    """(지지대 supports_allowed 개 이하로 해체 가능한가, 사용한 지지대 수)."""
-    r = safe_order(g, supports_allowed)
-    return r["ok"], r["supports_used"]
+        if not cand:
+            return {"ok": False, "order": order, "stuck_at": sorted(g.blocks)}
+        top = max(g.blocks[b].layer for b in cand)
+        batch = [b for b in cand if g.blocks[b].layer == top]
+        # 같은 층 후보를 한 번에 빼 본다. 안정이 깨지면 1개만 뺀다.
+        trial = g.copy()
+        for b in batch:
+            trial.remove(b)
+        if len(batch) > 1 and not is_stable(trial):
+            batch = batch[:1]
+        for b in batch:
+            g.remove(b)
+            order.append(b)
+    return {"ok": True, "order": order, "stuck_at": []}
 
 
 def build_order_stable(steps_blocks: list) -> tuple[bool, int | None]:
