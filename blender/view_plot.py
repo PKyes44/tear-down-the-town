@@ -16,9 +16,26 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "lib"))
 from grid import GRID_LAYER_M, GRID_X_M, Block  # noqa: E402
 from palette import BRICK_COLORS  # noqa: E402
+from aging import moss_amount  # noqa: E402
 
 GAP = 0.004  # 블록 사이 틈 (m)
-SHADE = {"ok": 1.0, "dirty": 0.72, "cracked": 0.85, "broken": 0.6}
+SHADE = {"ok": 1.0, "dirty": 0.82, "cracked": 0.88, "broken": 0.6}
+MOSS = (0.30, 0.42, 0.18)
+DIRT = (0.36, 0.31, 0.25)
+RUIN_DESAT = 0.35  # 미완성 구역 채도 낮춤 (CLAUDE.md 12장)
+
+
+def aged_rgba(color, condition, moss, desat=RUIN_DESAT):
+    h = BRICK_COLORS[color].lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    if condition in ("dirty", "broken"):
+        c = [a * 0.7 + d * 0.3 for a, d in zip(c, DIRT)]
+    c = [a * SHADE.get(condition, 1.0) for a in c]
+    c = [a * (1 - moss) + m * moss for a, m in zip(c, MOSS)]
+    g = sum(c) / 3
+    c = [a * (1 - desat) + g * desat for a in c]
+    # sRGB -> linear (Blender 머티리얼 색은 linear)
+    return tuple(a ** 2.2 for a in c) + (1.0,)
 
 
 def hex_rgba(h, k=1.0):
@@ -64,16 +81,20 @@ def main(path):
         bpy.data.objects.remove(o, do_unlink=True)
     col = bpy.data.collections.new(Path(path).stem)
     bpy.context.scene.collection.children.link(col)
+    top = max(b.layer for b in blocks)
+    aged = "blocks" in data  # 재건 설계안(steps)은 새 블록이라 낡음 표현 없음
     for b in blocks:
         ob = bpy.data.objects.new(f"{b.type}_{b.color}_{b.id}", block_mesh(b))
-        ob.data.materials.append(material(f"{b.color}_{b.condition}",
-                                          hex_rgba(BRICK_COLORS[b.color], SHADE.get(b.condition, 1))))
+        moss = round(moss_amount(b, top) * 4) / 4 if aged else 0.0
+        cond = b.condition if aged else "ok"
+        ob.data.materials.append(material(f"{b.color}_{cond}_{moss}",
+                                          aged_rgba(b.color, cond, moss, RUIN_DESAT if aged else 0.0)))
         ob["layer"] = b.layer
         ob["condition"] = b.condition
         col.objects.link(ob)
     # 바닥, 해, 뷰포트 설정
     bpy.ops.mesh.primitive_plane_add(size=40, location=(3, 2.5, -0.001))
-    bpy.context.object.data.materials.append(material("ground", (0.55, 0.62, 0.45, 1)))
+    bpy.context.object.data.materials.append(material("ground", (0.22, 0.25, 0.13, 1)))
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     sun.rotation_euler = (0.9, 0.2, 0.8)
     bpy.context.scene.collection.objects.link(sun)
