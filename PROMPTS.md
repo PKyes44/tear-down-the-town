@@ -47,7 +47,7 @@ structure.py:
 - is_stable(blocks): 모든 블록이 바닥까지 지지 경로를 가지는지
 - risky_blocks(blocks): 빼면 다른 블록이 불안정해지는 블록 목록 (엔진의 붕괴 예측선과 같은 로직)
 - collapse_set(blocks, removed_id): 그 블록을 빼면 무너지는 블록 집합
-- safe_order_exists(blocks, supports_allowed=0): 위에서부터 안전하게 뜯는 순서가 존재하는지, 최소 지지대 수
+- safe_order_exists(blocks, supports_allowed=0): 무너뜨리지 않고 끝까지 해체하는 순서가 존재하는지, 최소 지지대 수 (뽑기 = 빼도 무너지는 블록이 없는 블록, 2026-12-17)
 validate_plot.py: CLAUDE.md 10장 validate_plot 항목 전부.
 테스트 구조 4개로 검증 결과를 보여줘라:
 1) 정상 탑 2) 떠 있는 블록 3) 아치 (지지대 1개 필요) 4) 캔틸레버 (뜯는 순서가 중요)

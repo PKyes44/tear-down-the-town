@@ -5,7 +5,8 @@ extends RefCounted
 ## 1. 접촉: 블록 A(층 L)의 아랫면 접촉 칸과 블록 B(층 L-1)의 윗면 접촉 칸이 겹치면 A-B 연결 (양방향).
 ## 2. 접지: 층 0 블록, 그리고 임시 지지대가 받치는 블록은 바닥(GROUND)과 연결.
 ## 3. 위험 블록 = 바닥 노드를 포함한 연결 그래프의 단절점. 빼면 다른 블록이 바닥과 끊긴다.
-## 4. 뽑기 가능 = 윗층(layer+1)의 같은 칸들이 모두 비어 있다.
+## 4. 뽑기 가능 = 위험 블록이 아니다 (2026-12-17 규칙 B). 위에 얹혀 있어도 아무것도 무너지지 않으면 뽑힌다.
+##    이전 규칙(윗칸이 비어야 뽑기)은 is_top_free 로 남겨 둔다 (정보용).
 ## 지지대 칸 (x, y, layer) = 칸 (x, y) 아래에서 세워 layer 에 있는 블록을 받친다.
 
 const GROUND := -1
@@ -257,6 +258,10 @@ func collapse_set(id: int) -> Array[int]:
 
 
 func is_pullable(id: int) -> bool:
+	return not is_risky(id)
+
+
+func is_top_free(id: int) -> bool:
 	var L := layer(id)
 	for c in _cells[id]:
 		if occ.has(Vector3i(c.x, c.y, L + 1)):
@@ -304,20 +309,25 @@ func support_base_layer(cell: Vector3i) -> int:
 
 
 func hint_for_risky(id: int) -> Dictionary:
-	## 위험 블록을 눌렀을 때 "먼저 할 일": 붕괴 집합에서 먼저 뺄 수 있는 블록, 없으면 지지대 자리.
+	## 위험 블록을 눌렀을 때 보여줄 "먼저 할 일" 두 가지 (있는 것만):
+	##   blocks  = 무너질 블록 중 지금 뺄 수 있는 블록 (먼저 빼면 하중이 줄어든다)
+	##   support = 무너질 덩어리의 가장 낮은 블록 아래 지지대 자리 (세우면 이 블록을 바로 뺄 수 있다)
 	var fall := collapse_set(id)
+	var out := {}
 	var first: Array[int] = []
 	for f in fall:
-		if is_pullable(f) and not is_risky(f):
+		if not is_risky(f):
 			first.append(f)
 	if not first.is_empty():
-		return {"blocks": first}
+		out["blocks"] = first
 	fall.sort_custom(func(a, b): return layer(a) < layer(b))
 	for f in fall:
 		var cell = support_cell_for(f)
 		if cell != null:
-			return {"support": cell, "for": f}
-	return {}
+			out["support"] = cell
+			out["for"] = f
+			break
+	return out
 
 
 func safe_order(max_supports: int) -> Dictionary:
@@ -328,7 +338,7 @@ func safe_order(max_supports: int) -> Dictionary:
 		var r := risky()
 		var cand: Array[int] = []
 		for b in blocks:
-			if not r.has(b) and is_pullable(b):
+			if not r.has(b):
 				cand.append(b)
 		if not cand.is_empty():
 			var top := -1
@@ -348,8 +358,7 @@ func safe_order(max_supports: int) -> Dictionary:
 		var placed := false
 		var pulls: Array[int] = []
 		for b in blocks:
-			if is_pullable(b):
-				pulls.append(b)
+			pulls.append(b)
 		pulls.sort_custom(func(a, b): return layer(a) > layer(b))
 		for rb in pulls:
 			var fall := collapse_set(rb)

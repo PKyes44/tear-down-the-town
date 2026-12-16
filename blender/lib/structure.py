@@ -9,9 +9,10 @@
 3. 안정: 모든 블록이 연결 그래프에서 바닥까지 경로를 가진다.
 4. 위험 블록(risky): 빼면 다른 블록이 바닥과 끊기는 블록
    = 바닥 노드를 포함한 그래프의 단절점(articulation point). O(V+E) 한 번에 구한다.
-5. 뽑기 가능(pullable): 윗면 위 칸이 모두 비어 있다 (위에 깔린 블록은 뽑을 수 없다).
-   -> 인방(lintel) 아래 매달린 블록은 뽑을 수 없고, 인방을 빼면 매달린 블록이 무너진다.
-      이때 지지대가 필요하다.
+5. 뽑기 가능(pullable) = 위험 블록이 아니다 (2026-12-17 규칙 B, 사용자 결정).
+   위에 블록이 얹혀 있어도, 엇갈려 물린 옆 블록이 버텨서 아무것도 무너지지 않으면 뽑힌다.
+   위험 블록은 무너질 블록을 지지대로 받치면 위험이 풀려 뽑을 수 있다.
+   (이전 규칙: 윗칸이 비어야 뽑기 → is_top_free 로 남겨 둠. 정보 표시용)
    제한: 회전력(torque)은 계산하지 않는다. 캔틸레버 길이는 레벨 디자인 규칙으로 제한한다.
 
 지지대 표기: (x, y, layer) = 칸 (x, y) 바닥에서 세워 layer 에 있는 블록을 받친다.
@@ -139,10 +140,17 @@ def collapse_set(g: Grid, removed_id: int, supports=frozenset()) -> set[int]:
     return set(g.blocks) - reach - {removed_id}
 
 
-def is_pullable(g: Grid, bid: int) -> bool:
-    """윗면 위 칸(layer+1)이 모두 비어 있으면 뽑을 수 있다."""
+def is_top_free(g: Grid, bid: int) -> bool:
+    """윗면 위 칸(layer+1)이 모두 비어 있다 (이전 뽑기 규칙. 지금은 정보용)."""
     b = g.blocks[bid]
     return all((x, y, b.layer + 1) not in g.occ for x, y in b.cells())
+
+
+def is_pullable(g: Grid, bid: int, supports=frozenset(), risky: set[int] | None = None) -> bool:
+    """빼도 무너지는 블록이 없으면 뽑을 수 있다 (= 위험 블록이 아님). risky 를 넘기면 다시 계산하지 않는다."""
+    if risky is None:
+        risky = risky_blocks(g, supports)
+    return bid not in risky
 
 
 def _support_cell_for(g: Grid, bid: int, supports) -> tuple[int, int, int] | None:
@@ -157,10 +165,10 @@ def _support_cell_for(g: Grid, bid: int, supports) -> tuple[int, int, int] | Non
 
 
 def safe_order(g: Grid, supports_allowed: int | None = 0) -> dict:
-    """위에서부터 안전하게 뜯는 순서를 찾는다 (탐욕법).
+    """무너뜨리지 않고 끝까지 해체하는 순서를 찾는다 (탐욕법).
 
-    매 단계: 뽑기 가능 && 위험하지 않은 블록 중 가장 높은 층부터 뺀다.
-    막히면(남은 뽑기 가능 블록이 전부 위험) 지지대를 세운다:
+    매 단계: 위험하지 않은 블록 중 가장 높은 층부터 뺀다 (플레이어가 손 닿는 위쪽부터 정리하는 흐름).
+    막히면(남은 블록이 전부 위험) 지지대를 세운다:
       위험 블록 r 의 붕괴 집합에서 가장 낮은 블록 아래에 지지대 1개.
     지지대 개수는 탐욕법 결과라 최소의 상한이다 (정확한 최소는 아님).
     지지대는 받치던 블록이 빠지면 함께 회수된다.
@@ -173,7 +181,7 @@ def safe_order(g: Grid, supports_allowed: int | None = 0) -> dict:
     used = peak = 0
     while g.blocks:
         risky = risky_blocks(g, supports)
-        cand = [b for b in g.blocks if b not in risky and is_pullable(g, b)]
+        cand = [b for b in g.blocks if b not in risky]
         if cand:
             top = max(g.blocks[b].layer for b in cand)
             batch = [b for b in cand if g.blocks[b].layer == top]
@@ -194,8 +202,7 @@ def safe_order(g: Grid, supports_allowed: int | None = 0) -> dict:
             return {"ok": False, "order": order, "supports_used": used,
                     "supports_peak": peak, "stuck_at": sorted(g.blocks)}
         placed = False
-        for r in sorted((b for b in g.blocks if is_pullable(g, b)),
-                        key=lambda b: -g.blocks[b].layer):
+        for r in sorted(g.blocks, key=lambda b: -g.blocks[b].layer):
             fall = collapse_set(g, r, supports)
             for f in sorted(fall, key=lambda b: g.blocks[b].layer):
                 cell = _support_cell_for(g, f, supports)

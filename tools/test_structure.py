@@ -96,6 +96,8 @@ if __name__ == "__main__":
     test_rotation()
     show("1) 정상 탑", tower(), True, True, 0)
     show("2) 떠 있는 블록", floating(), False, None, None)
-    show("3) 아치(인방) + 매달린 블록", lintel(), True, False, 1)
+    # 규칙 B(2026-12-17): 매달린 블록 5 를 먼저 빼면 되므로 지지대 없이 해체 가능.
+    # 연결 그래프에는 항상 단절점이 아닌 블록이 있으므로, 규칙 B 에서는 지지대 없이 끝까지 해체할 수 있다.
+    show("3) 아치(인방) + 매달린 블록", lintel(), True, True, 0)
     show("4) 캔틸레버", cantilever(), True, True, 0)
     print("\n전부 통과")

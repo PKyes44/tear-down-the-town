@@ -1,6 +1,7 @@
 extends Node
 ## 해체 규칙 (CLAUDE.md 2장, MVP 4b).
-## - 조준 상태: 뽑기 가능(흰) / 위에 얹힘(노랑) / 위험(빨강, 무너질 블록이 빨강으로 흔들림)
+## - 조준 상태: 뽑기 가능(흰) / 위험(빨강, 무너질 블록이 빨강으로 흔들림). 규칙 B (2026-12-17):
+##   위에 얹혀 있어도 아무것도 무너지지 않으면 뽑힌다
 ## - 뽑기: interact. 누르고 있으면 뽑기 가능한 블록을 PULL_REPEAT 초마다 연속으로 뽑는다
 ## - 잠김 피드백: 흔들림 + 소리 + 먼저 뜯을 블록(노랑) 또는 지지대 자리(노랑 기둥) 표시
 ## - 임시 지지대: support 키. 받치는 블록이 있으면 회수(안전할 때만), 없으면 설치
@@ -30,7 +31,7 @@ var undo_stack: Array = []
 
 var aim_field: BrickField = null
 var aim_id := -1
-var aim_state := ""              ## "free" | "blocked" | "risky" | ""
+var aim_state := ""              ## "free" | "risky" | ""
 var _jacks := {}                 ## [field, cell] 키 문자열 -> Node3D
 var _last_pull := -10.0
 var _hint_until := 0.0
@@ -54,8 +55,6 @@ func _on_aim(f: BrickField, id: int) -> void:
 
 func state_of(f: BrickField, id: int) -> String:
 	var s := f.structure
-	if not s.is_pullable(id):
-		return "blocked"
 	if s.is_risky(id):
 		return "risky"
 	return "free"
@@ -68,7 +67,7 @@ func refresh_aim() -> void:
 		overlay.clear_layer("predict")
 		return
 	aim_state = state_of(aim_field, aim_id)
-	highlight.set_color({"free": C_FREE, "blocked": C_BLOCKED, "risky": C_RISKY}[aim_state])
+	highlight.set_color(C_RISKY if aim_state == "risky" else C_FREE)
 	highlight.show_block(aim_field, aim_id)
 	# 붕괴 예측: 위험 블록을 조준하면 무너질 블록들이 빨강으로 흔들린다
 	if aim_state == "risky":
@@ -106,12 +105,9 @@ func _unhandled_input(event: InputEvent) -> void:
 # ── 뽑기 ─────────────────────────────────────────────
 
 func try_pull(f: BrickField, id: int) -> String:
-	## 결과: "pulled" | "blocked" | "risky". 잠기면 피드백만 준다.
+	## 결과: "pulled" | "risky". 잠기면 피드백만 준다.
 	var s := f.structure
 	var st := state_of(f, id)
-	if st == "blocked":
-		_feedback_locked(f, id, s.blocks_above(id), {}, "thud")
-		return st
 	if st == "risky":
 		var hint := s.hint_for_risky(id)
 		_feedback_locked(f, id, hint.get("blocks", []), hint, "lock")

@@ -3,7 +3,7 @@
   python -I tools/export_structure_fixture.py [plot_n]   -> engine/tests/fixtures/plot_n_structure.json
 
 Python 탐욕 해체 순서(safe_order)를 앞에서부터 k 개 뺀 상태 몇 곳(지지대 없이 안정한 상태만)에서
-위험 블록, 뽑기 가능 블록, 뽑기 가능 블록마다의 붕괴 집합, 막힌 블록마다의 "위 칸 블록"을 기록한다.
+위험 블록, 뽑기 가능 블록, 위험 블록(최대 40개)의 붕괴 집합, 위가 막힌 블록의 "위 칸 블록"을 기록한다.
 """
 import json
 import sys
@@ -22,14 +22,14 @@ def above(g: Grid, bid: int) -> list[int]:
 
 def snapshot(g: Grid, k: int, removed: list[int]) -> dict:
     risky = st.risky_blocks(g)
-    pull = [b for b in g.blocks if st.is_pullable(g, b)]
+    pull = [b for b in g.blocks if st.is_pullable(g, b, risky=risky)]
     return {
         "k": k,
         "removed": removed,
         "risky": sorted(risky),
         "pullable": sorted(pull),
-        "collapse": {str(b): sorted(st.collapse_set(g, b)) for b in pull if b in risky},
-        "above": {str(b): above(g, b) for b in list(g.blocks)[:200] if not st.is_pullable(g, b)},
+        "collapse": {str(b): sorted(st.collapse_set(g, b)) for b in sorted(risky)[:40]},
+        "above": {str(b): above(g, b) for b in list(g.blocks)[:200] if not st.is_top_free(g, b)},
     }
 
 

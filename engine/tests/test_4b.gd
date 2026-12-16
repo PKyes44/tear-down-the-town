@@ -37,25 +37,31 @@ func _run() -> void:
 	d.undo()
 	check(not f.is_hidden(free_id) and s.blocks.has(free_id) and d.carried.is_empty(), "되돌리기: #%d 복원" % free_id)
 
-	# 2. 위에 얹힌 블록 → 잠김 + 위 칸 블록 하이라이트
-	var blocked_id := -1
+	# 2. 규칙 B: 위에 블록이 얹혀 있어도 무너지는 게 없으면 뽑힌다
+	var under_id := -1
 	for id in s.blocks:
-		if not s.is_pullable(id):
-			blocked_id = id
+		if not s.is_top_free(id) and not s.is_risky(id):
+			under_id = id
 			break
-	r = d.try_pull(f, blocked_id)
-	var hint: Array = main.overlay.ids_in("hint")
-	hint.sort()
-	check(r == "blocked" and s.blocks.has(blocked_id) and hint == s.blocks_above(blocked_id),
-		"위에 얹힘: #%d → %s, 먼저 뜯을 블록 %s" % [blocked_id, r, str(hint)])
+	var above_before := s.blocks_above(under_id)
+	r = d.try_pull(f, under_id)
+	check(r == "pulled" and s.is_stable(), "위에 %s 가 얹힌 #%d → %s, 구조 안정 %s" % [str(above_before), under_id, r, s.is_stable()])
+	d.undo()
 
 	# 3. 위험 블록 → 잠김, 지지대 자리 힌트 → 지지대 세우면 뽑힘
 	var risky_id := -1
 	for id in s.blocks:
-		if s.is_pullable(id) and s.is_risky(id):
-			risky_id = id
-			break
-	check(risky_id >= 0, "처음 상태에 뽑을 수 있는 위험 블록 존재 (#%d)" % risky_id)
+		if s.is_risky(id):
+			var h0 := s.hint_for_risky(id)
+			if h0.has("support"):
+				# 지지대 1개로 풀리는 경우만 (붕괴 덩어리가 하나로 이어진 경우)
+				s.add_support(h0["support"])
+				var ok1 := not s.is_risky(id)
+				s.remove_support(h0["support"])
+				if ok1:
+					risky_id = id
+					break
+	check(risky_id >= 0, "지지대로 풀 수 있는 위험 블록 존재 (#%d)" % risky_id)
 	var fall := s.collapse_set(risky_id)
 	d.refresh_aim()
 	d.aim_field = f
@@ -113,7 +119,7 @@ func _run() -> void:
 			continue
 		var placed := false
 		for id in s.blocks:
-			if s.is_pullable(id) and s.is_risky(id):
+			if s.is_risky(id):
 				var hh := s.hint_for_risky(id)
 				if hh.has("support"):
 					d.place_support(f, hh["support"])
@@ -121,8 +127,8 @@ func _run() -> void:
 					break
 		if not placed:
 			break
-	check(s.blocks.is_empty() and d.supports_placed <= d.max_supports + 0,
-		"게임 동작으로 끝까지 해체: 남은 %d개, 뽑기 %d번, 지지대 %d개 (기준 n=%d)" % [s.blocks.size(), steps, d.supports_placed, d.max_supports])
+	check(s.blocks.is_empty() and d.supports_placed == 0,
+		"게임 동작으로 끝까지 해체: 남은 %d개, 뽑기 %d번, 지지대 %d개 (규칙 B 에서는 0개로 가능)" % [s.blocks.size(), steps, d.supports_placed])
 
 	print("\n%s: 실패 %d" % ["OK" if fails == 0 else "NG", fails])
 	quit(1 if fails else 0)

@@ -45,9 +45,16 @@ func _run() -> void:
 	var s := f.structure
 	var risky_id := -1
 	for id in s.blocks:
-		if s.is_pullable(id) and s.is_risky(id):
-			risky_id = id
-			break
+		if s.is_risky(id) and s.layer(id) >= 3 and s.layer(id) <= 14:
+			var h0 := s.hint_for_risky(id)
+			if h0.has("support"):
+				s.add_support(h0["support"])
+				var ok1 := not s.is_risky(id)
+				s.remove_support(h0["support"])
+				if ok1:
+					risky_id = id
+					break
+	print("risky ", risky_id)
 	look_at_block(f, risky_id, 1.6, true)
 	await snap("4b_1_risky_predict")
 	d.try_pull(f, risky_id)
@@ -56,13 +63,13 @@ func _run() -> void:
 	d.place_support(f, h["support"])
 	d.refresh_aim()
 	await snap("4b_3_support_placed")
-	# 아래쪽 막힌 블록
-	var blocked := -1
+	# 규칙 B: 위가 막혀 있어도 무너지지 않으면 중간에서 뽑힌다
+	var mid := -1
 	for id in s.blocks:
-		if not s.is_pullable(id) and s.layer(id) == 3 and s.blocks_above(id).size() >= 2:
-			blocked = id
+		if not s.is_top_free(id) and not s.is_risky(id) and s.layer(id) == 4:
+			mid = id
 			break
-	look_at_block(f, blocked, 1.8)
-	d.try_pull(f, blocked)
-	await snap("4b_4_blocked_hint")
+	look_at_block(f, mid, 1.8)
+	d.try_pull(f, mid)
+	await snap("4b_4_pull_from_middle")
 	quit()
