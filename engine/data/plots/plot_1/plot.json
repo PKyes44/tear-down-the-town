@@ -1,0 +1,63 @@
+{
+ "plot": 1,
+ "ring": 1,
+ "grid_origin": [
+  0,
+  0
+ ],
+ "footprint": [
+  42,
+  38
+ ],
+ "supply": {
+  "1x1:brown": 2,
+  "1x1:gray": 2,
+  "1x1:green": 16,
+  "1x1:red": 42,
+  "1x2:gray": 23,
+  "1x2:red": 219,
+  "1x2:white": 14,
+  "1x3:gray": 6,
+  "1x3:red": 104,
+  "1x4:red": 61,
+  "1x6:brown": 8,
+  "1x6:red": 39,
+  "2x2:gray": 14,
+  "2x2:white": 52,
+  "2x3:gray": 13,
+  "2x3:red": 23,
+  "2x3:yellow": 4,
+  "2x4:gray": 5,
+  "2x4:red": 20,
+  "2x4:white": 10,
+  "2x6:red": 12,
+  "2x6:white": 4,
+  "arch6:white": 12,
+  "column:white": 20,
+  "slope12:brown": 270,
+  "slope:brown": 173
+ },
+ "variants": [
+  "A"
+ ],
+ "unlock_tool": null,
+ "opens_path_to": [],
+ "max_supports": 2,
+ "rubble": [
+  "rubble_1"
+ ],
+ "self_sufficient_A": true,
+ "cam_before_after": {
+  "pos": [
+   0,
+   0,
+   0
+  ],
+  "rot": [
+   0,
+   0,
+   0
+  ],
+  "fov": 50
+ }
+}

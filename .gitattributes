@@ -6,3 +6,6 @@
 # 코드로 생성하는 작은 glb는 일반 파일 (Claude 세션은 LFS 서버에 못 올림)
 export/** -filter -diff -merge
 export/**/*.glb binary
+# 엔진용 사본 (tools/sync_engine.py 가 export/ 에서 복사). 작은 파일이라 LFS 제외
+engine/assets/bricks/** -filter -diff -merge
+engine/assets/bricks/*.glb binary

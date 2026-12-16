@@ -1,0 +1,931 @@
+{
+ "id": "rubble_1",
+ "blocks": [
+  {
+   "id": 0,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    16,
+    7,
+    0
+   ],
+   "rot": 0,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 1,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    2,
+    10,
+    0
+   ],
+   "rot": 270,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 2,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    10,
+    7,
+    0
+   ],
+   "rot": 0,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 3,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    10,
+    4,
+    0
+   ],
+   "rot": 0,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 4,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    6,
+    7,
+    0
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 5,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    18,
+    0,
+    0
+   ],
+   "rot": 180,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 6,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    12,
+    7,
+    0
+   ],
+   "rot": 270,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 7,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    12,
+    3,
+    0
+   ],
+   "rot": 0,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 8,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    14,
+    9,
+    0
+   ],
+   "rot": 180,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 9,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    8,
+    11,
+    0
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 10,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    0,
+    2,
+    0
+   ],
+   "rot": 270,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 11,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    9,
+    0,
+    0
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 12,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    14,
+    3,
+    0
+   ],
+   "rot": 270,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 13,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    4,
+    6,
+    0
+   ],
+   "rot": 180,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 14,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    5,
+    4,
+    0
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 15,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    6,
+    2,
+    0
+   ],
+   "rot": 270,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 16,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    17,
+    5,
+    0
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 17,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    5,
+    0,
+    0
+   ],
+   "rot": 270,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 18,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    0,
+    6,
+    0
+   ],
+   "rot": 180,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 19,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    2,
+    7,
+    0
+   ],
+   "rot": 0,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 20,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    6,
+    9,
+    0
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 21,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    12,
+    9,
+    0
+   ],
+   "rot": 180,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 22,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    1,
+    12,
+    0
+   ],
+   "rot": 270,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 23,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    18,
+    10,
+    0
+   ],
+   "rot": 0,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 24,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    11,
+    6,
+    1
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    2,
+    3,
+    6,
+    29
+   ]
+  },
+  {
+   "id": 25,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    14,
+    0,
+    0
+   ],
+   "rot": 270,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 26,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    12,
+    10,
+    1
+   ],
+   "rot": 0,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    21
+   ]
+  },
+  {
+   "id": 27,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    12,
+    0,
+    1
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    11,
+    25
+   ]
+  },
+  {
+   "id": 28,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    18,
+    7,
+    0
+   ],
+   "rot": 180,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 29,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    14,
+    5,
+    0
+   ],
+   "rot": 90,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 30,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    6,
+    4,
+    1
+   ],
+   "rot": 180,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    4,
+    14
+   ]
+  },
+  {
+   "id": 31,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    3,
+    2,
+    1
+   ],
+   "rot": 180,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    10
+   ]
+  },
+  {
+   "id": 32,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    5,
+    8,
+    1
+   ],
+   "rot": 270,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    4,
+    13,
+    20
+   ]
+  },
+  {
+   "id": 33,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 34,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    7,
+    2,
+    1
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    15
+   ]
+  },
+  {
+   "id": 35,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    0,
+    4,
+    0
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 36,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    9,
+    5,
+    1
+   ],
+   "rot": 0,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "id": 37,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    3,
+    10,
+    1
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    1,
+    20
+   ]
+  },
+  {
+   "id": 38,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    8,
+    10,
+    1
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    2,
+    9,
+    20
+   ]
+  },
+  {
+   "id": 39,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    13,
+    3,
+    1
+   ],
+   "rot": 270,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": [
+    7,
+    12
+   ]
+  },
+  {
+   "id": 40,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    14,
+    8,
+    1
+   ],
+   "rot": 0,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    6,
+    8
+   ]
+  },
+  {
+   "id": 41,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    16,
+    8,
+    1
+   ],
+   "rot": 180,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    0,
+    53
+   ]
+  },
+  {
+   "id": 42,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    5,
+    12,
+    0
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 43,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    15,
+    12,
+    1
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    8,
+    23,
+    53
+   ]
+  },
+  {
+   "id": 44,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    0,
+    8,
+    1
+   ],
+   "rot": 0,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    18
+   ]
+  },
+  {
+   "id": 45,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    1,
+    2,
+    1
+   ],
+   "rot": 180,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    10,
+    35
+   ]
+  },
+  {
+   "id": 46,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    3,
+    6,
+    1
+   ],
+   "rot": 270,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    13,
+    19
+   ]
+  },
+  {
+   "id": 47,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    15,
+    5,
+    1
+   ],
+   "rot": 90,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": [
+    16,
+    29
+   ]
+  },
+  {
+   "id": 48,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    17,
+    3,
+    0
+   ],
+   "rot": 90,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 49,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    11,
+    7,
+    2
+   ],
+   "rot": 0,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    24,
+    26,
+    38,
+    56
+   ]
+  },
+  {
+   "id": 50,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    16,
+    0,
+    1
+   ],
+   "rot": 270,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    5,
+    25
+   ]
+  },
+  {
+   "id": 51,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    7,
+    0,
+    1
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    11,
+    17
+   ]
+  },
+  {
+   "id": 52,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    7,
+    3,
+    2
+   ],
+   "rot": 270,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    30,
+    34
+   ]
+  },
+  {
+   "id": 53,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    16,
+    11,
+    0
+   ],
+   "rot": 180,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": []
+  },
+  {
+   "id": 54,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    1,
+    12,
+    1
+   ],
+   "rot": 270,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    22
+   ]
+  },
+  {
+   "id": 55,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    2,
+    8,
+    1
+   ],
+   "rot": 90,
+   "condition": "cracked",
+   "glued": false,
+   "supported_by": [
+    13,
+    19
+   ]
+  },
+  {
+   "id": 56,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    11,
+    8,
+    1
+   ],
+   "rot": 270,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    2,
+    6,
+    21
+   ]
+  },
+  {
+   "id": 57,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    8,
+    12,
+    1
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    9
+   ]
+  },
+  {
+   "id": 58,
+   "type": "2x3",
+   "color": "gray",
+   "pos": [
+    5,
+    12,
+    1
+   ],
+   "rot": 90,
+   "condition": "ok",
+   "glued": false,
+   "supported_by": [
+    42
+   ]
+  },
+  {
+   "id": 59,
+   "type": "2x4",
+   "color": "gray",
+   "pos": [
+    10,
+    5,
+    2
+   ],
+   "rot": 90,
+   "condition": "dirty",
+   "glued": false,
+   "supported_by": [
+    24,
+    36
+   ]
+  }
+ ]
+}

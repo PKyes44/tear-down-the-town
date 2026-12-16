@@ -1,0 +1,98 @@
+extends Node3D
+## MVP 맵: 환경(따뜻한 오후 햇빛 + 하늘색 앰비언트), 지면, 블록 필드(부지 폐허·잔해), 플레이어, HUD.
+## 배치는 data/town_mvp.json. 데이터 원본은 export/ (tools/sync_engine.py 로 복사).
+
+const TOWN := "res://data/town_mvp.json"
+
+var fields := {}   ## id -> BrickField
+@onready var player: CharacterBody3D = $Player
+var highlight: MeshInstance3D
+var hud: CanvasLayer
+
+
+func _ready() -> void:
+	var town: Dictionary = _load_json(TOWN)
+	_build_environment()
+	_build_ground(town["ground_size_m"])
+	for f in town["fields"]:
+		var field := BrickField.new()
+		field.name = f["id"]
+		var o: Array = f["origin_m"]
+		field.position = Vector3(o[0], o[1], o[2])
+		add_child(field)
+		var data: Dictionary = _load_json(f["data"])
+		field.build(f["id"], data["blocks"], f.get("aged", false))
+		fields[f["id"]] = field
+	var s: Array = town["player_spawn_m"]
+	player.position = Vector3(s[0], s[1], s[2])
+
+	highlight = preload("res://scripts/aim_highlight.gd").new()
+	highlight.name = "AimHighlight"
+	add_child(highlight)
+	hud = preload("res://scripts/hud.gd").new()
+	hud.name = "HUD"
+	add_child(hud)
+	player.aim_changed.connect(highlight.show_block)
+	player.aim_changed.connect(hud.set_aim)
+
+
+static func _load_json(path: String) -> Variant:
+	var txt := FileAccess.get_file_as_string(path)
+	assert(txt != "", "missing " + path)
+	return JSON.parse_string(txt)
+
+
+func _build_environment() -> void:
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.38, 0.56, 0.86)
+	sky_mat.sky_horizon_color = Color(0.72, 0.80, 0.90)
+	sky_mat.ground_horizon_color = Color(0.62, 0.66, 0.60)
+	sky_mat.ground_bottom_color = Color(0.25, 0.30, 0.20)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.8
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.ssao_enabled = true
+	env.ssao_radius = 0.6
+	env.ssao_intensity = 1.6
+	var we := WorldEnvironment.new()
+	we.name = "WorldEnvironment"
+	we.environment = env
+	add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.light_color = Color(1.0, 0.88, 0.72)
+	sun.light_energy = 1.6
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 40.0
+	sun.rotation = Vector3(deg_to_rad(-38), deg_to_rad(-35), 0)
+	add_child(sun)
+
+
+func _build_ground(size: Array) -> void:
+	var w := float(size[0])
+	var d := float(size[1])
+	var mi := MeshInstance3D.new()
+	mi.name = "Ground"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(w, d)
+	mi.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.42, 0.50, 0.30)
+	m.roughness = 0.95
+	mi.material_override = m
+	add_child(mi)
+	var body := StaticBody3D.new()
+	body.name = "GroundBody"
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(w, 1.0, d)
+	cs.shape = box
+	cs.position = Vector3(0, -0.5, 0)
+	body.add_child(cs)
+	add_child(body)
