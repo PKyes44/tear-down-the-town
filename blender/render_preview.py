@@ -15,12 +15,12 @@ import view_plot  # noqa: E402
 
 
 SAMPLES = 48
-# 재질 룩 (2026-12-17: 사용자 "빛반사가 너무 많다" → 무광 기본값)
+# 재질 룩 (2026-12-17: 사용자 "빛반사가 너무 많다" → 칠한 나무 확정)
 import os as _os
-MAT_ROUGH = float(_os.environ.get("TDT_ROUGH", 0.72))
-MAT_SPEC = float(_os.environ.get("TDT_SPEC", 0.12))
+MAT_ROUGH = float(_os.environ.get("TDT_ROUGH", 0.8))
+MAT_SPEC = float(_os.environ.get("TDT_SPEC", 0.08))
 MAT_COAT = float(_os.environ.get("TDT_COAT", 0.0))
-MAT_WOOD = _os.environ.get("TDT_WOOD", "0") == "1"  # 나무 결 시안
+MAT_WOOD = _os.environ.get("TDT_WOOD", "1") == "1"  # 나무 결 시안
 
 
 def _upgrade_material(m):
