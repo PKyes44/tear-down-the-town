@@ -20,7 +20,11 @@ import os as _os
 MAT_ROUGH = float(_os.environ.get("TDT_ROUGH", 0.8))
 MAT_SPEC = float(_os.environ.get("TDT_SPEC", 0.08))
 MAT_COAT = float(_os.environ.get("TDT_COAT", 0.0))
-MAT_WOOD = _os.environ.get("TDT_WOOD", "1") == "1"  # 나무 결 시안
+MAT_WOOD = _os.environ.get("TDT_WOOD", "1") == "1"  # 칠한 나무 (2026-12-17 확정)
+WOOD_SCALE = float(_os.environ.get("TDT_WSCALE", 2.5))
+WOOD_CONTRAST = float(_os.environ.get("TDT_WCON", 0.38))
+WOOD_BUMP = float(_os.environ.get("TDT_WBUMP", 0.4))
+WOOD_DIST = float(_os.environ.get("TDT_WDIST", 3.0))
 
 
 def _upgrade_material(m):
@@ -55,29 +59,59 @@ def _upgrade_material(m):
     nt.links.new(mr.outputs[0], mul.inputs["Scale"])
     color_out = mul.outputs[0]
     if MAT_WOOD:
-        # 나무 결: 블록 로컬 좌표 기준 물결 줄무늬로 명도만 흔든다 (색은 팔레트 그대로)
+        # 칠한 나무: 블록 긴 축(로컬 Y)을 중심으로 한 나이테 + 노이즈 왜곡 + 블록마다 다른 결 위치.
+        # 결은 명도·거칠기·범프만 바꾸고 색상(hue)은 팔레트 그대로 둔다.
         tc = nt.nodes.new("ShaderNodeTexCoord")
+        off = nt.nodes.new("ShaderNodeVectorMath")
+        off.operation = "MULTIPLY_ADD"
+        off.inputs[1].default_value = (3.7, 5.3, 2.9)
+        nt.links.new(tc.outputs["Object"], off.inputs[0])
+        nt.links.new(oi.outputs["Random"], off.inputs[2])
+        wave = nt.nodes.new("ShaderNodeTexWave")
+        wave.wave_type = "RINGS"
+        wave.rings_direction = "Y"
+        wave.wave_profile = "SAW"
+        wave.inputs["Scale"].default_value = WOOD_SCALE
+        wave.inputs["Distortion"].default_value = WOOD_DIST
+        wave.inputs["Detail"].default_value = 4.0
+        wave.inputs["Detail Scale"].default_value = 1.2
+        wave.inputs["Detail Roughness"].default_value = 0.6
+        nt.links.new(off.outputs[0], wave.inputs["Vector"])
+        fine = nt.nodes.new("ShaderNodeTexNoise")
         mp = nt.nodes.new("ShaderNodeMapping")
-        # 블록 긴 축(로컬 Y)을 따라 늘어진 결: Y만 압축
-        mp.inputs["Scale"].default_value = (14.0, 1.2, 14.0)
-        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
-        wave = nt.nodes.new("ShaderNodeTexNoise")
-        wave.inputs["Scale"].default_value = 2.5
-        wave.inputs["Detail"].default_value = 3.0
-        wave.inputs["Roughness"].default_value = 0.55
-        wave.inputs["Distortion"].default_value = 0.6
-        nt.links.new(mp.outputs["Vector"], wave.inputs["Vector"])
+        mp.inputs["Scale"].default_value = (60.0, 4.0, 60.0)
+        nt.links.new(off.outputs[0], mp.inputs["Vector"])
+        nt.links.new(mp.outputs["Vector"], fine.inputs["Vector"])
+        fine.inputs["Scale"].default_value = 3.0
+        mix = nt.nodes.new("ShaderNodeMath")
+        mix.operation = "MULTIPLY_ADD"
+        mix.inputs[1].default_value = 0.7
+        nt.links.new(wave.outputs["Fac"], mix.inputs[0])
+        fm = nt.nodes.new("ShaderNodeMath")
+        fm.operation = "MULTIPLY"
+        fm.inputs[1].default_value = 0.3
+        nt.links.new(fine.outputs["Fac"], fm.inputs[0])
+        nt.links.new(fm.outputs[0], mix.inputs[2])
         g = nt.nodes.new("ShaderNodeMapRange")
-        g.inputs["From Min"].default_value = 0.3
-        g.inputs["From Max"].default_value = 0.7
-        g.inputs["To Min"].default_value = 0.86
+        g.inputs["To Min"].default_value = 1.0 - WOOD_CONTRAST
         g.inputs["To Max"].default_value = 1.0
-        nt.links.new(wave.outputs["Fac"], g.inputs["Value"])
+        nt.links.new(mix.outputs[0], g.inputs["Value"])
         mul2 = nt.nodes.new("ShaderNodeVectorMath")
         mul2.operation = "SCALE"
         nt.links.new(color_out, mul2.inputs[0])
         nt.links.new(g.outputs[0], mul2.inputs["Scale"])
         color_out = mul2.outputs[0]
+        # 결 따라 거칠기 살짝 변화 (진한 결이 더 거칠다)
+        rr = nt.nodes.new("ShaderNodeMapRange")
+        rr.inputs["To Min"].default_value = MAT_ROUGH + 0.08
+        rr.inputs["To Max"].default_value = MAT_ROUGH - 0.06
+        nt.links.new(mix.outputs[0], rr.inputs["Value"])
+        nt.links.new(rr.outputs[0], bsdf.inputs["Roughness"])
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = WOOD_BUMP
+        bump.inputs["Distance"].default_value = 0.002
+        nt.links.new(mix.outputs[0], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
         if "Subsurface Weight" in bsdf.inputs:
             bsdf.inputs["Subsurface Weight"].default_value = 0.0
     nt.links.new(color_out, bsdf.inputs["Base Color"])
