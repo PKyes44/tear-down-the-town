@@ -74,6 +74,30 @@ def block_mesh(b: Block):
     return me
 
 
+_MESH_CACHE = {}
+
+
+def brick_mesh(kind):
+    """brick_lib 의 실제 블록 메쉬 (종류별 1개, 공유)."""
+    if kind not in _MESH_CACHE:
+        import brick_lib
+        _MESH_CACHE[kind] = brick_lib.make_mesh(f"brick_{kind}", brick_lib.build_bmesh(kind))
+    return _MESH_CACHE[kind]
+
+
+def place_real(ob, b: Block):
+    """메쉬 원점 = rot0 최소 모서리. grid.Block._local_to_world 와 같은 회전·오프셋."""
+    from grid import SHAPES
+    import math as _m
+    w, d = SHAPES[b.type]
+    off = {0: (0, 0), 90: (d, 0), 180: (w, d), 270: (0, w)}[b.rot]
+    ob.rotation_euler = (0, 0, _m.radians(b.rot))
+    ob.location = ((b.pos[0] + off[0]) * GRID_X_M, (b.pos[1] + off[1]) * GRID_X_M, b.layer * GRID_LAYER_M)
+
+
+USE_REAL = True
+
+
 def main(path):
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if "blocks" in data:
@@ -88,11 +112,20 @@ def main(path):
     top = max(b.layer for b in blocks)
     aged = "blocks" in data  # 재건 설계안(steps)은 새 블록이라 낡음 표현 없음
     for b in blocks:
-        ob = bpy.data.objects.new(f"{b.type}_{b.color}_{b.id}", block_mesh(b))
         moss = round(moss_amount(b, top) * 4) / 4 if aged else 0.0
         cond = b.condition if aged else "ok"
-        ob.data.materials.append(material(f"{b.color}_{cond}_{moss}",
-                                          aged_rgba(b.color, cond, moss, RUIN_DESAT if aged else 0.0)))
+        mat = material(f"{b.color}_{cond}_{moss}", aged_rgba(b.color, cond, moss, RUIN_DESAT if aged else 0.0))
+        if USE_REAL:
+            me = brick_mesh(b.type)
+            if not me.materials:
+                me.materials.append(mat)
+            ob = bpy.data.objects.new(f"{b.type}_{b.color}_{b.id}", me)
+            ob.material_slots[0].link = "OBJECT"
+            ob.material_slots[0].material = mat
+            place_real(ob, b)
+        else:
+            ob = bpy.data.objects.new(f"{b.type}_{b.color}_{b.id}", block_mesh(b))
+            ob.data.materials.append(mat)
         ob["layer"] = b.layer
         ob["condition"] = b.condition
         col.objects.link(ob)

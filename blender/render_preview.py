@@ -16,6 +16,7 @@ import view_plot  # noqa: E402
 
 def main(src, out, engine="WORKBENCH", frame=None):
     view_plot.main(src)
+    bpy.context.view_layer.update()
     objs = [o for o in bpy.data.objects if o.type == "MESH" and o.name != "Plane"]
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
