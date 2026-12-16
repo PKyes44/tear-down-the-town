@@ -19,15 +19,26 @@ GRID_LAYER_M = 0.228
 
 # 종류 -> (w, d): rot 0 에서 x 방향 칸 수, y 방향 칸 수
 SHAPES: dict[str, tuple[int, int]] = {
+    # 기본 블록
     "1x1": (1, 1),
     "1x2": (1, 2),
+    "1x3": (1, 3),
     "1x4": (1, 4),
+    "1x6": (1, 6),
     "2x2": (2, 2),
+    "2x3": (2, 3),
     "2x4": (2, 4),
-    "slope": (2, 2),   # 경사: 낮은 쪽이 -y(로컬). 아랫면 전체 접촉, 윗면은 높은 쪽 1줄(로컬 y=d-1)만 접촉
-    "arch": (1, 4),    # 아치: 아랫면은 양 끝 칸만 접촉, 윗면 전체 접촉
-    "column": (1, 1),  # 둥근 기둥
+    "2x6": (2, 6),
+    # 특수 블록
+    "slope": (2, 2),      # 경사 2x2: 낮은 쪽이 -y(로컬). 아랫면 전체 접촉, 윗면은 높은 쪽 1줄(로컬 y=d-1)만
+    "slope12": (1, 2),    # 작은 경사 1x2: 규칙은 slope 와 같음
+    "slope_inv": (2, 2),  # 역경사 2x2 (처마 밑): 윗면 전체 접촉, 아랫면은 높은 쪽 1줄만
+    "arch": (1, 4),       # 아치 1x4: 아랫면은 양 끝 칸만 접촉, 윗면 전체 접촉
+    "arch6": (1, 6),      # 큰 아치 1x6: 아랫면은 양 끝 칸만
+    "column": (1, 1),     # 둥근 기둥
 }
+SLOPES = ("slope", "slope12")
+ARCHES = ("arch", "arch6")
 ROTATIONS = (0, 90, 180, 270)
 CONDITIONS = ("ok", "dirty", "cracked", "broken")
 
@@ -73,13 +84,15 @@ class Block:
 
     def bottom_contact(self) -> set[tuple[int, int]]:
         w, d = SHAPES[self.type]
-        if self.type == "arch":
+        if self.type in ARCHES:
             return {self._local_to_world(lx, ly) for lx in range(w) for ly in (0, d - 1)}
+        if self.type == "slope_inv":
+            return {self._local_to_world(lx, d - 1) for lx in range(w)}
         return set(self.cells())
 
     def top_contact(self) -> set[tuple[int, int]]:
         w, d = SHAPES[self.type]
-        if self.type == "slope":
+        if self.type in SLOPES:
             return {self._local_to_world(lx, d - 1) for lx in range(w)}
         return set(self.cells())
 

@@ -58,7 +58,11 @@ def block_mesh(b: Block):
     z0, z1 = b.layer * GRID_LAYER_M, (b.layer + 1) * GRID_LAYER_M - GAP
     v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
          (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-    if b.type == "slope":
+    if b.type == "slope_inv":
+        hi = {0: (0, 1), 90: (1, 2), 180: (2, 3), 270: (0, 3)}[b.rot]  # 낮은 쪽 아랫꼭짓점을 올린다
+        for i in hi:
+            v[i] = (v[i][0], v[i][1], z1 - 0.06)
+    if b.type in ("slope", "slope12"):
         # 높은 쪽 = 윗면 접촉 줄. rot0:+y, rot90:-x, rot180:-y, rot270:+x. 낮은 쪽 윗꼭짓점을 내린다.
         low = {0: (4, 5), 90: (5, 6), 180: (6, 7), 270: (4, 7)}[b.rot]
         for i in low:

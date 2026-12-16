@@ -22,8 +22,12 @@ def main(src, out, engine="WORKBENCH", frame=None):
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     if frame:  # 부지 격자 기준 고정 구도 (전/후 비교용): frame = "W x D" 칸, 높이 6 m 가정
         from grid import GRID_X_M
-        fw, fd = (int(v) for v in frame.lower().split("x"))
-        lo = Vector((0, 0, 0)); hi = Vector((fw * GRID_X_M, fd * GRID_X_M, 6.0))
+        if "," in frame:  # "x0,y0,x1,y1,높이m" 칸 범위 클로즈업
+            x0c, y0c, x1c, y1c, hz = (float(v) for v in frame.split(","))
+            lo = Vector((x0c * GRID_X_M, y0c * GRID_X_M, 0)); hi = Vector((x1c * GRID_X_M, y1c * GRID_X_M, hz))
+        else:
+            fw, fd = (int(v) for v in frame.lower().split("x"))
+            lo = Vector((0, 0, 0)); hi = Vector((fw * GRID_X_M, fd * GRID_X_M, 6.0))
     center = (lo + hi) / 2
     radius = (hi - lo).length / 2
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
