@@ -1,6 +1,6 @@
 """블록 JSON -> 768px 프리뷰 렌더 (정면 3/4). CLAUDE.md 9장 작업 루프용.
 
-  blender -b --python blender/render_preview.py -- <json> <out.png> [engine]
+  blender -b --python blender/render_preview.py -- <json> <out.png> [engine] [WxD 고정 구도]
 engine: WORKBENCH (기본, GPU 없이 동작) | EEVEE (GPU 필요) | CYCLES (CPU 가능, 느림)
 """
 import math
@@ -14,12 +14,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import view_plot  # noqa: E402
 
 
-def main(src, out, engine="WORKBENCH"):
+def main(src, out, engine="WORKBENCH", frame=None):
     view_plot.main(src)
     objs = [o for o in bpy.data.objects if o.type == "MESH" and o.name != "Plane"]
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    if frame:  # 부지 격자 기준 고정 구도 (전/후 비교용): frame = "W x D" 칸, 높이 6 m 가정
+        from grid import GRID_X_M
+        fw, fd = (int(v) for v in frame.lower().split("x"))
+        lo = Vector((0, 0, 0)); hi = Vector((fw * GRID_X_M, fd * GRID_X_M, 6.0))
     center = (lo + hi) / 2
     radius = (hi - lo).length / 2
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
@@ -49,4 +53,4 @@ def main(src, out, engine="WORKBENCH"):
 
 if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1:]
-    main(a[0], a[1], a[2] if len(a) > 2 else "WORKBENCH")
+    main(a[0], a[1], a[2] if len(a) > 2 else "WORKBENCH", a[3] if len(a) > 3 else None)
