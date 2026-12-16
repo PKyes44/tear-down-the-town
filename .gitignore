@@ -1,0 +1,12 @@
+# Godot
+engine/.godot/
+engine/export_presets.cfg
+*.import
+# Blender
+*.blend1
+*.blend@
+__pycache__/
+*.pyc
+# 렌더 대용량은 LFS로
+.DS_Store
+Thumbs.db
