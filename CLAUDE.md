@@ -9,7 +9,7 @@
 ## 0. 프로젝트 고정값
 
 - 엔진: [Godot 4.x (기본) | Unity 6]
-- 테마: [차별화 테마, 예: 해안 마을 / 산골 마을]
+- 테마: 소규모 산골 마을
 - 타깃: Steam Deck 1280×800 / 60fps
 - Blender: [경로], 실행은 `blender -b [file].blend --python [script].py`
 - 레퍼런스 뉘앙스: *Brick by Brick: Tidy Up the Small Town!* (참고만 한다. 이름, UI, 건물 디자인, 실존 장난감 브랜드의 블록 각인은 따라 하지 않는다. 비슷해 보이면 멈추고 보고한다.)
