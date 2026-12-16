@@ -143,6 +143,14 @@ def main(argv=None) -> int:
     validate_old(rep, load_json(d / "old.json"), fp, plot.get("max_supports"))
     for p in sorted(d.glob("new_*.json")):
         validate_new(rep, p, plot)
+    # 자급 규칙 (2026-12-17): 철거한 블록 = 설계안 A 블록, 종류·색까지 같음
+    pa = d / "new_A.json"
+    if plot.get("self_sufficient_A", True) and pa.exists():
+        old_c = Counter(f"{b['type']}:{b['color']}" for b in load_json(d / "old.json")["blocks"])
+        dem = Counter({k: n for k, n in load_json(pa)["demand"].items() if n})
+        diff = (old_c - dem) + (dem - old_c)
+        rep.check("old 블록 구성 = new_A 수요 (자급)", not diff, "" if not diff else f"차이 {dict(diff)}")
+        rep.check("plot.json supply = old 집계", Counter(plot.get("supply", {})) == old_c)
     if a.json:
         print(json.dumps({"rows": rep.rows, "metrics": rep.metrics, "failed": rep.failed},
                          ensure_ascii=False, indent=1))

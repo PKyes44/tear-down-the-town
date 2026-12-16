@@ -98,38 +98,43 @@ def ruin(g: Grid, p: AgingParams, wall_box: tuple[int, int, int, int], fp: tuple
             r = _try_remove(g, b.id)
             if r: removed.append(r)
 
-    # 4) 떨어진 블록: 벽 바깥 여백에 1~2단 무더기로
-    fallen = []
+    # 4) 떨어진 블록: 벽 바깥 여백에 무더기로
     keep = removed[:]
     rnd.shuffle(keep)
-    keep = keep[:int(len(keep) * p.fallen_ratio)]
-    margin = [(x, y) for x in range(fp[0]) for y in range(fp[1])
-              if not (x0 <= x <= x1 and y0 <= y <= y1)]
+    keep = keep[:int(round(len(keep) * p.fallen_ratio))]
+    place_fallen(g, keep, wall_box, fp, rnd)
+    return removed
+
+
+def place_fallen(g: Grid, blocks: list, wall_box, fp, rnd, max_layer: int = 3) -> list:
+    """블록들을 벽 바깥 여백 바닥에 떨어진 채로 놓는다 (같은 id·종류·색 유지).
+    놓지 못한 블록 목록을 돌려준다."""
+    x0, y0, x1, y1 = wall_box
     inside = lambda x, y: x0 <= x <= x1 and y0 <= y <= y1
-    for b in keep:
+    margin = [(x, y) for x in range(fp[0]) for y in range(fp[1]) if not inside(x, y)]
+    failed = []
+    for b in blocks:
         done = False
-        for _ in range(60):
-            mx, my = rnd.choice(margin)
-            rot = rnd.choice((0, 90, 180, 270))
-            for L in (0, 1):
-                nb = Block(b.id, b.type, b.color, (mx, my, L), rot)
+        for L in range(0, max_layer + 1):
+            for _ in range(120):
+                mx, my = rnd.choice(margin)
+                nb = Block(b.id, b.type, b.color, (mx, my, L), rnd.choice((0, 90, 180, 270)))
                 cells = nb.cells()
                 if not all(0 <= x < fp[0] and 0 <= y < fp[1] and not inside(x, y) for x, y in cells):
-                    break
+                    continue
                 if any((x, y, L) in g.occ for x, y in cells):
-                    continue  # 이 칸이 차 있으면 한 단 위에 얹어 본다
-                if L == 1 and not any((x, y, 0) in g.occ for x, y in nb.bottom_contact()):
-                    break
+                    continue
+                if L > 0 and not any((x, y, L - 1) in g.occ and (x, y) in g.blocks[g.occ[(x, y, L - 1)]].top_contact()
+                                     for x, y in nb.bottom_contact()):
+                    continue
                 g.place(nb)
-                if L == 1 and st.unstable_blocks(g):
-                    g.remove(nb.id)
-                    break
-                fallen.append(nb)
                 done = True
                 break
             if done:
                 break
-    return removed
+        if not done:
+            failed.append(b)
+    return failed
 
 
 def assign_conditions(g: Grid, p: AgingParams) -> None:

@@ -5,7 +5,7 @@
 순수 Python (bpy 불필요). 시드 고정이라 다시 돌리면 같은 결과.
 폐허(old)와 재건 A(new_A)는 같은 마구간 생성기에서 나온다: 폐허 = 같은 건물을 aging.py 로 무너뜨린 것.
 블록 수: old 정확히 TARGET_OLD 개 (CLAUDE.md 3장 곡선의 부지 1 값).
-잔해: 설계안 A 수요 중 old 로 모자란 블록(의도한 부족분) + 잉여 회색 블록.
+폐허 블록 집합 = 재건 A 블록 집합 (철거한 블록 그대로 재건, 2026-12-17 결정). 잔해는 길막 + 여분.
 """
 import json
 import random
@@ -41,9 +41,8 @@ def set_dims(w, d, wall):
     WYS = [Y0 + 3 + 6 * i for i in range((D - 6) // 6)]
 
 
-OLD_DIMS = (W, D, WALL)
 AGING_SEED = 5
-RUBBLE_SURPLUS = {"2x4:gray": 40, "2x3:gray": 20}   # 잔해의 의도한 잉여
+RUBBLE_SURPLUS = {"2x4:gray": 40, "2x3:gray": 20}   # 잔해: 길막 역할. 재건에는 필요 없는 여분 블록
 
 class B:
     def __init__(s, pref=None): s.g=Grid(); s.steps=[]; s.pref=pref  # pref: 남은 수요 Counter (있으면 그 블록을 먼저 고른다)
@@ -66,7 +65,7 @@ class B:
                 if all(cc in cells and not s.occ(cc[0],cc[1],L) for cc in b.cells()):
                     s.put(t,x,y,L,rot,c); break
 WOPT=[('2x6',0),('2x6',90),('2x4',0),('2x4',90),('2x3',0),('2x3',90),('1x6',0),('1x6',90),('1x4',0),('1x4',90),('1x3',0),('1x3',90),('1x2',0),('1x2',90),('1x1',0)]
-def barn(trim, wall='red', roof='brown', extras=True, pref=None):
+def barn(trim, wall='red', roof='brown', extras=True, pref=None, target=None):
     s=B(pref)
     ring={(x,y) for x in range(X0,X1+1) for y in range(Y0,Y1+1) if x<X0+2 or x>X1-2 or y<Y0+2 or y>Y1-2}
     corners={(x,y) for (x,y) in ring if (x<X0+2 or x>X1-2) and (y<Y0+2 or y>Y1-2)}
@@ -149,12 +148,20 @@ def barn(trim, wall='red', roof='brown', extras=True, pref=None):
         grass={(x,y) for x in list(range(X0-3,X0))+list(range(X1+1,X1+4)) for y in range(Y0+1,Y1)}
         for (x,y) in sorted(grass):
             if r.random()<0.18 and not s.occ(x,y,0): s.put('1x1',x,y,0,0,'green')
+        if target:  # 풀(1x1 초록) 개수로 총 블록 수를 정확히 맞춘다
+            free=[c for c in sorted(grass) if not s.occ(c[0],c[1],0)]
+            while len(s.steps) < target and free:
+                x,y=free.pop(r.randrange(len(free))); s.put('1x1',x,y,0,0,'green')
+            while len(s.steps) > target:
+                gb=[b for b in s.steps if b.type=='1x1' and b.color=='green']
+                if not gb: raise SystemExit('target too small')
+                vic=gb[-1]; s.g.remove(vic.id); s.steps.remove(vic)
     return s
 
 
 def build_new_a():
     set_dims(*NEW_DIMS)
-    a = barn("white")
+    a = barn("white", target=TARGET_OLD)
     order = sorted(a.steps, key=lambda b: (b.layer, -_edge(b), b.pos[0], b.pos[1]))
     return [Block(i, b.type, b.color, b.pos, b.rot) for i, b in enumerate(order)]
 
@@ -165,37 +172,32 @@ def _edge(b):
     return -min(abs(x - X0), abs(x - X1), abs(y - Y0), abs(y - Y1))
 
 
-def build_old(demand: Counter):
-    set_dims(*OLD_DIMS)
-    b = barn("white", extras=False, pref=Counter(demand) + Counter({k: v // 2 for k, v in demand.items()}))
-    while True:
-        u = st.unstable_blocks(b.g)
-        if not u:
-            break
-        for x in u:
-            b.g.remove(x)
-    p = aging.AgingParams(seed=AGING_SEED)
-    p.collapse_depth = 12
-    p.roof_hole_r = 3.6
-    p.holes = 0.04
-    aging.ruin(b.g, p, (X0, Y0, X1, Y1), (FW, FD))
+def build_old(new_steps):
+    """폐허 = 재건 A 와 똑같은 블록 집합을 무너뜨린 것. 블록은 하나도 사라지지 않고 자리만 바뀐다
+    (빠진 블록은 마당에 떨어져 있다). 그래서 철거한 블록만으로 그대로 재건할 수 있다."""
+    set_dims(*NEW_DIMS)
+    b = barn("white", target=TARGET_OLD)
     g = b.g
-    drop_hanging(g)
-    add_hanging_props(g)
-    # 목표 블록 수에 정확히 맞춘다: 남는 만큼 꼭대기의 안전한 블록을 더 뺀다 (빠진 자리 추가)
+    orig = {blk.id: blk for blk in b.steps}
+    p = aging.AgingParams(seed=AGING_SEED, fallen_ratio=1.0)
+    p.collapse_depth = 11
+    p.roof_hole_r = 3.4
+    p.holes = 0.04
     rnd = random.Random(AGING_SEED + 1)
-    while len(g.blocks) > TARGET_OLD:
-        risky = st.risky_blocks(g)
-        cand = [i for i in g.blocks if i not in risky and st.is_pullable(g, i) and g.blocks[i].layer > 2]
-        rnd.shuffle(cand)
-        for i in cand[: len(g.blocks) - TARGET_OLD]:
-            g.remove(i)
-            if st.unstable_blocks(g):
-                raise RuntimeError("trim made structure unstable")
-    if len(g.blocks) < TARGET_OLD:
-        raise SystemExit(f"old 블록 {len(g.blocks)}개 < 목표 {TARGET_OLD}: 건물을 키우거나 폐허화를 줄여라")
+    box = (X0, Y0, X1, Y1)
+    aging.ruin(g, p, box, (FW, FD))
+    drop_hanging(g)
+    move_to_hanging(g, box, rnd)
+    # 사라진 블록이 있으면 마당에 떨어진 채로 되돌려 놓는다
+    missing = [orig[i] for i in orig if i not in g.blocks]
+    failed = aging.place_fallen(g, missing, box, (FW, FD), rnd, max_layer=5)
+    if failed:
+        raise SystemExit(f"떨어진 블록 {len(failed)}개를 놓을 자리가 없다")
+    assert not st.unstable_blocks(g)
+    key = lambda bl: f"{bl.type}:{bl.color}"
+    if Counter(map(key, g.blocks.values())) != Counter(map(key, new_steps)):
+        raise SystemExit("폐허와 재건 A 의 블록 구성이 다르다")
     aging.assign_conditions(g, p)
-    # id 를 0부터 다시 매긴다
     h = Grid()
     for n, blk in enumerate(sorted(g.blocks.values(), key=lambda b: (b.layer, b.pos[0], b.pos[1]))):
         h.place(Block(n, blk.type, blk.color, blk.pos, blk.rot, blk.condition, blk.glued))
@@ -228,28 +230,31 @@ def drop_hanging(g):
             g.remove(i)
 
 
-def add_hanging_props(g):
-    """지지대가 필요한 곳 2군데 (MVP 학습용): 문 위 인방 아래 매달린 간판, 건초 다락 아래 매달린 도르래 블록."""
-    spots = [("1x2", "brown", 90), ("1x1", "yellow", 0)]
+def move_to_hanging(g, box, rnd, n=2):
+    """지지대 학습용 2곳: 마당에 떨어진 1x2/1x1 블록을 앞면 높은 곳 아래에 매달린 자리로 옮긴다
+    (블록 집합은 그대로)."""
+    x0, y0, x1, y1 = box
+    fallen = [b for b in g.blocks.values() if b.layer == 0 and b.type in ("1x2", "1x1")
+              and all(not (x0 <= x <= x1 and y0 <= y <= y1) for x, y in b.cells())]
     placed = 0
     for blk in sorted(list(g.blocks.values()), key=lambda b: (-b.layer, b.pos)):
-        if placed == len(spots):
+        if placed >= n or not fallen:
             break
         if blk.layer < 4 or blk.pos[1] not in (Y0, Y0 + 1) or blk.type in ("slope", "slope12"):
             continue
-        t, c, rot = spots[placed]
         L = blk.layer - 1
+        src = fallen[0]
         for x, y in sorted(blk.bottom_contact()):
-            nb = Block(max(g.blocks) + 1, t, c, (x, y, L), rot)
+            nb = Block(src.id, src.type, src.color, (x, y, L), 0)
             if any((cx, cy, L) in g.occ for cx, cy in nb.cells()):
                 continue
             if any((cx, cy, L - 1) in g.occ for cx, cy in nb.cells()):
-                continue  # 아래가 비어 있어야 '매달린' 블록
+                continue  # 아래가 비어 있어야 매달린 블록
+            g.remove(src.id)
             g.place(nb)
             if st.unstable_blocks(g):
-                g.remove(nb.id)
-                continue
-            placed += 1
+                g.remove(nb.id); g.place(src); continue
+            fallen.pop(0); placed += 1
             break
 
 
@@ -296,7 +301,7 @@ def build_rubble(need: Counter, seed=11):
 def main():
     out = ROOT / "export" / "plots" / "plot_1"
     steps = build_new_a()
-    old = build_old(Counter(f"{b.type}:{b.color}" for b in steps))
+    old = build_old(steps)
     supply = Counter(f"{b.type}:{b.color}" for b in old.blocks.values())
     demand = Counter(f"{b.type}:{b.color}" for b in steps)
     short = Counter({k: demand[k] - supply[k] for k in demand if demand[k] > supply[k]})
@@ -314,7 +319,7 @@ def main():
         "plot": 1, "ring": 1, "grid_origin": [0, 0], "footprint": [FW, FD],
         "supply": dict(sorted(supply.items())), "variants": ["A"],
         "unlock_tool": None, "opens_path_to": [], "max_supports": r["supports_used"],
-        "rubble": ["rubble_1"],
+        "rubble": ["rubble_1"], "self_sufficient_A": True,
         "cam_before_after": {"pos": [0, 0, 0], "rot": [0, 0, 0], "fov": 50}})
     save_json(ROOT / "export" / "town" / "rubble_1.json", {"id": "rubble_1", "blocks": rubble.to_list()})
     print(f"old {len(old.blocks)}  new_A {len(steps)}  rubble {len(rubble.blocks)}  "
