@@ -15,6 +15,12 @@ import view_plot  # noqa: E402
 
 
 SAMPLES = 48
+# 재질 룩 (2026-12-17: 사용자 "빛반사가 너무 많다" → 무광 기본값)
+import os as _os
+MAT_ROUGH = float(_os.environ.get("TDT_ROUGH", 0.72))
+MAT_SPEC = float(_os.environ.get("TDT_SPEC", 0.12))
+MAT_COAT = float(_os.environ.get("TDT_COAT", 0.0))
+MAT_WOOD = _os.environ.get("TDT_WOOD", "0") == "1"  # 나무 결 시안
 
 
 def _upgrade_material(m):
@@ -27,14 +33,14 @@ def _upgrade_material(m):
     if bsdf is None:
         return
     base = tuple(m.diffuse_color)
-    bsdf.inputs["Roughness"].default_value = 0.42
-    bsdf.inputs["Specular IOR Level"].default_value = 0.35
+    bsdf.inputs["Roughness"].default_value = MAT_ROUGH
+    bsdf.inputs["Specular IOR Level"].default_value = MAT_SPEC
     if "Subsurface Weight" in bsdf.inputs:
         bsdf.inputs["Subsurface Weight"].default_value = 0.12
         bsdf.inputs["Subsurface Radius"].default_value = (0.02, 0.012, 0.008)
         bsdf.inputs["Subsurface Scale"].default_value = 0.05
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.15
+        bsdf.inputs["Coat Weight"].default_value = MAT_COAT
         bsdf.inputs["Coat Roughness"].default_value = 0.3
     oi = nt.nodes.new("ShaderNodeObjectInfo")
     mr = nt.nodes.new("ShaderNodeMapRange")
@@ -47,7 +53,34 @@ def _upgrade_material(m):
     nt.links.new(oi.outputs["Random"], mr.inputs["Value"])
     nt.links.new(rgb.outputs[0], mul.inputs[0])
     nt.links.new(mr.outputs[0], mul.inputs["Scale"])
-    nt.links.new(mul.outputs[0], bsdf.inputs["Base Color"])
+    color_out = mul.outputs[0]
+    if MAT_WOOD:
+        # 나무 결: 블록 로컬 좌표 기준 물결 줄무늬로 명도만 흔든다 (색은 팔레트 그대로)
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        # 블록 긴 축(로컬 Y)을 따라 늘어진 결: Y만 압축
+        mp.inputs["Scale"].default_value = (14.0, 1.2, 14.0)
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        wave = nt.nodes.new("ShaderNodeTexNoise")
+        wave.inputs["Scale"].default_value = 2.5
+        wave.inputs["Detail"].default_value = 3.0
+        wave.inputs["Roughness"].default_value = 0.55
+        wave.inputs["Distortion"].default_value = 0.6
+        nt.links.new(mp.outputs["Vector"], wave.inputs["Vector"])
+        g = nt.nodes.new("ShaderNodeMapRange")
+        g.inputs["From Min"].default_value = 0.3
+        g.inputs["From Max"].default_value = 0.7
+        g.inputs["To Min"].default_value = 0.86
+        g.inputs["To Max"].default_value = 1.0
+        nt.links.new(wave.outputs["Fac"], g.inputs["Value"])
+        mul2 = nt.nodes.new("ShaderNodeVectorMath")
+        mul2.operation = "SCALE"
+        nt.links.new(color_out, mul2.inputs[0])
+        nt.links.new(g.outputs[0], mul2.inputs["Scale"])
+        color_out = mul2.outputs[0]
+        if "Subsurface Weight" in bsdf.inputs:
+            bsdf.inputs["Subsurface Weight"].default_value = 0.0
+    nt.links.new(color_out, bsdf.inputs["Base Color"])
     m["_looked"] = True
 
 
