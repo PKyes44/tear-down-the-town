@@ -5,7 +5,7 @@ extends SceneTree
 ## 3. 맨 위 블록을 위에서 레이캐스트하면 그 블록 id 가 잡힌다 (콜리전 ↔ id 매핑)
 ## 4. 플레이어가 그 블록을 조준하면 aim_changed 가 그 id 를 낸다
 ## 5. 블록 1단(0.228 m) 높이는 걸어서 자동으로 올라선다, 2단(0.456 m)은 막힌다
-## 6. 더블점프 스킬: 켜면 공중 점프 1번으로 더 높이 오르고, 끄면 공중 점프가 안 된다
+## 6. 더블점프 스킬: 기본 꺼짐. 켜면 공중 점프 1번으로 더 높이 오르고, 끄면 공중 점프가 안 된다
 
 var fails := 0
 
@@ -118,6 +118,7 @@ func _run() -> void:
 	# 6. 더블점프
 	var peaks := {}
 	var skills: Node = root.get_node("Skills")  # autoload (--script 로 실행한 스크립트에서는 전역 이름을 못 씀)
+	check(not skills.double_jump, "더블점프는 기본 꺼짐 (스킬)")
 	for mode in ["single", "double", "double_off"]:
 		skills.double_jump = mode != "double_off"
 		player.velocity = Vector3.ZERO
@@ -136,7 +137,7 @@ func _run() -> void:
 				peaks[mode + "_air"] = player.try_jump()
 		peaks[mode] = top - y0
 		check(jumped, "%s: 바닥 점프 성공" % mode)
-	skills.double_jump = true
+	skills.double_jump = false
 	check(peaks["double_air"] and peaks["double"] > peaks["single"] * 1.8,
 		"더블점프 켬: 공중 점프 %s, 최고 %.2f m (한 번 %.2f m)" % [peaks["double_air"], peaks["double"], peaks["single"]])
 	check(not peaks["double_off_air"] and absf(peaks["double_off"] - peaks["single"]) < 0.03,

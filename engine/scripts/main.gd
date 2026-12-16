@@ -48,11 +48,12 @@ func _ready() -> void:
 	add_child(dismantle)
 	dismantle.setup(player, highlight, overlay, sfx)
 	dismantle.changed.connect(_on_dismantle_changed)
+	dismantle.full.connect(hud.flash_full)
 	_on_dismantle_changed()
 
 
 func _on_dismantle_changed() -> void:
-	hud.set_counts(dismantle.carried.size())
+	hud.set_counts(dismantle.carried.size(), dismantle.carry_max)
 
 
 static func _load_json(path: String) -> Variant:

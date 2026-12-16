@@ -48,6 +48,14 @@ func _run() -> void:
 	check(r == "pulled" and s.is_stable(), "위에 %s 가 얹힌 #%d → %s, 구조 안정 %s" % [str(above_before), under_id, r, s.is_stable()])
 	d.undo()
 
+	# 2b. 주의(노랑): 위에 얹힌 블록이 있지만 떨어지지 않음 → 조준 시 얹힌 블록 노랑, 뽑힌다
+	d.aim_field = f
+	d.aim_id = under_id
+	d.refresh_aim()
+	var yel: Array = main.overlay.ids_in("predict")
+	yel.sort()
+	check(d.aim_state == "caution" and str(yel) == str(s.blocks_above(under_id)), "주의: #%d 조준 → %s, 노랑 %s = 얹힌 블록 %s" % [under_id, d.aim_state, str(yel), str(s.blocks_above(under_id))])
+
 	# 3. 위험 블록 → 조준 시 붕괴 예측(빨강), 누르면 잠김 + 먼저 뺄 블록(노랑) 힌트
 	var risky_id := -1
 	for id in s.blocks:
@@ -96,7 +104,7 @@ func _run() -> void:
 	for i in 12:
 		var cand := -1
 		for id in s.blocks:
-			if d.state_of(f, id) == "free":
+			if d.can_pull(d.state_of(f, id)):
 				cand = id
 				break
 		d.try_pull(f, cand)
@@ -106,6 +114,25 @@ func _run() -> void:
 		n_undo += 1
 	check(n_undo == 10 and d.carried.size() == 2, "되돌리기 한도: %d번 되돌림, 남은 뽑은 블록 %d개" % [n_undo, d.carried.size()])
 
+	# 4b. 들기 한도: 가득 차면 "full", 내려놓으면 다시 뽑힌다. 손 더미는 최대 8개까지 보인다
+	var res_full := ""
+	var g2 := 100
+	while g2 > 0:
+		g2 -= 1
+		var cand2 := -1
+		for id in s.blocks:
+			if d.can_pull(d.state_of(f, id)):
+				cand2 = id
+				break
+		res_full = d.try_pull(f, cand2)
+		if res_full == "full":
+			break
+	check(res_full == "full" and d.carried.size() == d.carry_max and d.held.shown_count() == 5,
+		"들기 한도: %d개에서 %s, 손에 보이는 블록 %d개" % [d.carried.size(), res_full, d.held.shown_count()])
+	var dn: int = d.deposit()
+	check(dn == d.carry_max and d.carried.is_empty() and d.held.shown_count() == 0 and not d.undo(),
+		"내려놓기: %d개 창고로, 손 비움, 되돌리기 없음" % dn)
+
 	# 5. 끝까지 해체 (탐욕 순서를 게임 동작으로 재생, 지지대 없음)
 	var steps := 0
 	var guard := 5000
@@ -114,14 +141,17 @@ func _run() -> void:
 		var cand := -1
 		var top := -1
 		for id in s.blocks:
-			if d.state_of(f, id) == "free" and s.layer(id) > top:
+			if d.can_pull(d.state_of(f, id)) and s.layer(id) > top:
 				top = s.layer(id)
 				cand = id
 		if cand < 0:
 			break
-		d.try_pull(f, cand)
+		if d.try_pull(f, cand) == "full":
+			d.deposit()
+			continue
 		steps += 1
-	check(s.blocks.is_empty(), "게임 동작으로 끝까지 해체: 남은 %d개, 뽑기 %d번" % [s.blocks.size(), steps])
+	check(s.blocks.is_empty() and d.deposited + d.carried.size() == f.blocks.size(),
+		"게임 동작으로 끝까지 해체: 남은 %d개, 뽑기 %d번, 창고 %d + 손 %d = %d" % [s.blocks.size(), steps, d.deposited, d.carried.size(), f.blocks.size()])
 
 	print("\n%s: 실패 %d" % ["OK" if fails == 0 else "NG", fails])
 	quit(1 if fails else 0)

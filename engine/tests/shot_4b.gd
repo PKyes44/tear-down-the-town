@@ -60,6 +60,17 @@ func _run() -> void:
 			mid = id
 			break
 	look_at_block(f, mid, 1.8)
+	await snap("4b_3_caution_yellow")
 	d.try_pull(f, mid)
-	await snap("4b_3_pull_from_middle")
+	await snap("4b_4_pull_from_middle")
+	# 손에 든 블록 더미 (8개 이상 들면 최근 8개만 보임, HUD 는 n/20)
+	var n := 0
+	for id in s.blocks.keys():
+		if n >= 11:
+			break
+		if d.can_pull(d.state_of(f, id)) and s.layer(id) >= 2:
+			d.try_pull(f, id)
+			n += 1
+	look_at_block(f, mid, 1.8)
+	await snap("4b_5_held_blocks")
 	quit()
