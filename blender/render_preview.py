@@ -14,6 +14,71 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import view_plot  # noqa: E402
 
 
+SAMPLES = 48
+
+
+def _upgrade_material(m):
+    """블록 재질: 살짝 반투명한 무광 플라스틱/점토 느낌 + 블록마다 미세한 색 차이."""
+    if m.name in ("ground",) or m.get("_looked"):
+        return
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return
+    base = tuple(m.diffuse_color)
+    bsdf.inputs["Roughness"].default_value = 0.42
+    bsdf.inputs["Specular IOR Level"].default_value = 0.35
+    if "Subsurface Weight" in bsdf.inputs:
+        bsdf.inputs["Subsurface Weight"].default_value = 0.12
+        bsdf.inputs["Subsurface Radius"].default_value = (0.02, 0.012, 0.008)
+        bsdf.inputs["Subsurface Scale"].default_value = 0.05
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 0.15
+        bsdf.inputs["Coat Roughness"].default_value = 0.3
+    oi = nt.nodes.new("ShaderNodeObjectInfo")
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["To Min"].default_value = 0.9
+    mr.inputs["To Max"].default_value = 1.06
+    rgb = nt.nodes.new("ShaderNodeRGB")
+    rgb.outputs[0].default_value = base
+    mul = nt.nodes.new("ShaderNodeVectorMath")
+    mul.operation = "SCALE"
+    nt.links.new(oi.outputs["Random"], mr.inputs["Value"])
+    nt.links.new(rgb.outputs[0], mul.inputs[0])
+    nt.links.new(mr.outputs[0], mul.inputs["Scale"])
+    nt.links.new(mul.outputs[0], bsdf.inputs["Base Color"])
+    m["_looked"] = True
+
+
+def look_dev(sc):
+    """CLAUDE.md 12장: 따뜻한 오후 햇빛 + 하늘색 앰비언트."""
+    for m in bpy.data.materials:
+        _upgrade_material(m)
+    g = bpy.data.materials.get("ground")
+    if g:
+        g.use_nodes = True
+        b = next(n for n in g.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        b.inputs["Base Color"].default_value = (0.20, 0.27, 0.11, 1)
+        b.inputs["Roughness"].default_value = 0.9
+    sun = bpy.data.objects.get("sun")
+    if sun:
+        sun.data.energy = 3.2
+        sun.data.color = (1.0, 0.88, 0.72)
+        sun.data.angle = 0.12
+        sun.rotation_euler = (0.95, 0.15, 0.65)
+    w = sc.world
+    w.use_nodes = True
+    bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
+    bg.inputs["Color"].default_value = (0.55, 0.70, 0.95, 1)
+    bg.inputs["Strength"].default_value = 0.55
+    try:
+        sc.view_settings.view_transform = "AgX"
+        sc.view_settings.look = "AgX - Medium High Contrast"
+    except TypeError:
+        pass
+
+
 def main(src, out, engine="WORKBENCH", frame=None):
     view_plot.main(src)
     bpy.context.view_layer.update()
@@ -48,7 +113,11 @@ def main(src, out, engine="WORKBENCH", frame=None):
         sh = sc.display.shading
         sh.light = "STUDIO"; sh.color_type = "MATERIAL"; sh.show_shadows = True; sh.show_cavity = True
     if eng == "CYCLES":
-        sc.cycles.samples = 32
+        sc.cycles.device = "CPU"
+        sc.cycles.samples = SAMPLES
+        sc.cycles.use_denoising = True
+        sc.cycles.max_bounces = 4
+        look_dev(sc)
     world = sc.world or bpy.data.worlds.new("w")
     sc.world = world
     world.color = (0.62, 0.75, 0.9)
