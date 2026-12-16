@@ -17,6 +17,8 @@ func _enter_tree() -> void:
 	_key("jump", KEY_SPACE); _button("jump", JOY_BUTTON_A)
 	_mouse("interact", MOUSE_BUTTON_LEFT); _axis("interact", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_key("toggle_debug", KEY_F3); _button("toggle_debug", JOY_BUTTON_BACK)
+	_key("support", KEY_E); _button("support", JOY_BUTTON_X)
+	_key("undo", KEY_Z, true); _button("undo", JOY_BUTTON_LEFT_SHOULDER)
 
 
 func _ensure(action: String) -> void:
@@ -24,10 +26,11 @@ func _ensure(action: String) -> void:
 		InputMap.add_action(action, DEADZONE)
 
 
-func _key(action: String, key: Key) -> void:
+func _key(action: String, key: Key, ctrl := false) -> void:
 	_ensure(action)
 	var e := InputEventKey.new()
 	e.physical_keycode = key
+	e.ctrl_pressed = ctrl
 	InputMap.action_add_event(action, e)
 
 

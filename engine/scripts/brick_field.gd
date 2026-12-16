@@ -18,6 +18,9 @@ var _xf := {}             ## id -> 인스턴스 변환 (필드 로컬). Renderin
 var _body := RID()
 var _shape_block: Array[int] = []   ## 셰이프 번호 -> 블록 id
 var _box_shapes := {}     ## half extents -> shape RID
+var _shape_of := {}       ## 블록 id -> 셰이프 번호
+var _hidden := {}         ## 뽑혀서 숨긴 블록 id -> true
+var structure: BrickStructure   ## 구조 판정 (뽑기·위험·지지대)
 static var material: ShaderMaterial
 
 
@@ -64,6 +67,7 @@ func build(id: String, list: Array, aged: bool) -> void:
 		add_child(mmi)
 		_mmi[type] = mmi
 	_build_collision(list)
+	structure = BrickStructure.new(list)
 
 
 func _pos(b: Dictionary) -> Vector3i:
@@ -95,8 +99,43 @@ func _build_collision(list: Array) -> void:
 			PhysicsServer3D.shape_set_data(shape, half)
 			_box_shapes[half] = shape
 		PhysicsServer3D.body_add_shape(_body, shape, Transform3D(Basis(), box.get_center()))
+		_shape_of[int(b["id"])] = _shape_block.size()
 		_shape_block.append(int(b["id"]))
 	by_body[_body] = self
+
+
+func hide_block(id: int) -> void:
+	## 뽑힌 블록: 인스턴스를 0 크기로, 콜리전을 끈다 (슬롯은 유지해 되돌리기가 쉽다).
+	_set_visible(id, false)
+
+
+func show_block(id: int) -> void:
+	_set_visible(id, true)
+
+
+func is_hidden(id: int) -> bool:
+	return _hidden.has(id)
+
+
+func _set_visible(id: int, on: bool) -> void:
+	var sl: Array = _slot[id]
+	var mm := (_mmi[sl[0]] as MultiMeshInstance3D).multimesh
+	mm.set_instance_transform(sl[1], _xf[id] if on else Transform3D(Basis().scaled(Vector3.ZERO), _xf[id].origin))
+	PhysicsServer3D.body_set_shape_disabled(_body, _shape_of[id], not on)
+	if on:
+		_hidden.erase(id)
+	else:
+		_hidden[id] = true
+
+
+func cell_bottom_center(cell: Vector3i) -> Vector3:
+	## 칸 (x, y, layer) 바닥 가운데의 월드 좌표.
+	return global_transform * Vector3((cell.x + 0.5) * Bricks.GX, cell.z * Bricks.GL, -(cell.y + 0.5) * Bricks.GX)
+
+
+func world_to_cell2(p: Vector3) -> Vector2i:
+	var l := global_transform.affine_inverse() * p
+	return Vector2i(floori(l.x / Bricks.GX), floori(-l.z / Bricks.GX))
 
 
 func block_aabb(id: int) -> AABB:

@@ -4,15 +4,15 @@ extends MeshInstance3D
 const GROW := 0.006
 
 var _im := ImmediateMesh.new()
+var _mat: StandardMaterial3D
 
 
 func _ready() -> void:
 	mesh = _im
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.97, 0.85)
-	m.vertex_color_use_as_albedo = false
-	material_override = m
+	_mat = StandardMaterial3D.new()
+	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat.albedo_color = Color(1.0, 0.97, 0.85)
+	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
 
@@ -32,3 +32,7 @@ func show_block(field: BrickField, id: int) -> void:
 		_im.surface_add_vertex(c[e[1]])
 	_im.surface_end()
 	visible = true
+
+
+func set_color(c: Color) -> void:
+	_mat.albedo_color = c

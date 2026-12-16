@@ -15,6 +15,7 @@ signal aim_changed(field: BrickField, block_id: int)
 var aim_field: BrickField = null
 var _cam_y := 0.0  ## 카메라 기본 높이. 올라설 때 카메라만 부드럽게 따라 올라간다
 var aim_id := -1
+var aim_point := Vector3.ZERO  ## 조준 레이가 닿은 점 (지지대 위치 고를 때)
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 
@@ -91,6 +92,8 @@ func update_aim() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var f: BrickField = null
 	var id := -1
+	if hit:
+		aim_point = hit["position"]
 	if hit and BrickField.by_body.has(hit["rid"]):
 		f = BrickField.by_body[hit["rid"]]
 		id = f.block_at_shape(hit["shape"])

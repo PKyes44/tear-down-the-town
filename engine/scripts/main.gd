@@ -8,6 +8,9 @@ var fields := {}   ## id -> BrickField
 @onready var player: CharacterBody3D = $Player
 var highlight: MeshInstance3D
 var hud: CanvasLayer
+var overlay: Node3D
+var sfx: Node
+var dismantle: Node
 
 
 func _ready() -> void:
@@ -32,8 +35,25 @@ func _ready() -> void:
 	hud = preload("res://scripts/hud.gd").new()
 	hud.name = "HUD"
 	add_child(hud)
-	player.aim_changed.connect(highlight.show_block)
 	player.aim_changed.connect(hud.set_aim)
+
+	overlay = preload("res://scripts/brick_overlay.gd").new()
+	overlay.name = "Overlay"
+	add_child(overlay)
+	sfx = preload("res://scripts/sfx.gd").new()
+	sfx.name = "Sfx"
+	add_child(sfx)
+	dismantle = preload("res://scripts/dismantle.gd").new()
+	dismantle.name = "Dismantle"
+	add_child(dismantle)
+	var plot_json: Dictionary = _load_json(town.get("plot_json", "res://data/plots/plot_1/plot.json"))
+	dismantle.setup(player, highlight, overlay, sfx, int(plot_json.get("max_supports", 0)))
+	dismantle.changed.connect(_on_dismantle_changed)
+	_on_dismantle_changed()
+
+
+func _on_dismantle_changed() -> void:
+	hud.set_counts(dismantle.carried.size(), dismantle.jack_count(), dismantle.supports_placed, dismantle.max_supports)
 
 
 static func _load_json(path: String) -> Variant:
