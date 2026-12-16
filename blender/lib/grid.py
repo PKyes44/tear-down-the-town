@@ -24,7 +24,7 @@ SHAPES: dict[str, tuple[int, int]] = {
     "1x4": (1, 4),
     "2x2": (2, 2),
     "2x4": (2, 4),
-    "slope": (2, 2),   # 경사: 아랫면 전체 접촉, 윗면은 뒤쪽 1줄(y=0)만 접촉
+    "slope": (2, 2),   # 경사: 낮은 쪽이 -y(로컬). 아랫면 전체 접촉, 윗면은 높은 쪽 1줄(로컬 y=d-1)만 접촉
     "arch": (1, 4),    # 아치: 아랫면은 양 끝 칸만 접촉, 윗면 전체 접촉
     "column": (1, 1),  # 둥근 기둥
 }
@@ -80,7 +80,7 @@ class Block:
     def top_contact(self) -> set[tuple[int, int]]:
         w, d = SHAPES[self.type]
         if self.type == "slope":
-            return {self._local_to_world(lx, 0) for lx in range(w)}
+            return {self._local_to_world(lx, d - 1) for lx in range(w)}
         return set(self.cells())
 
     def to_dict(self) -> dict:

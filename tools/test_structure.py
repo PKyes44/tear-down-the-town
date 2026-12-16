@@ -60,7 +60,7 @@ def cantilever() -> Grid:
     return make([
         B("2x2", (0, 0, 0)), B("2x2", (0, 0, 1)),      # 기둥
         B("2x4", (0, 0, 2), rot=90),                   # 보: x 0..3, y 0..1
-        B("2x2", (2, 0, 3), color="red"),              # 튀어나온 끝에 얹힌 블록
+        B("2x2", (2, 0, 3), color="cream"),            # 튀어나온 끝에 얹힌 블록
     ])
 
 
@@ -89,7 +89,7 @@ def test_rotation():
     a = Block(1, "arch", "red", (0, 0, 1), 90)
     assert a.bottom_contact() == {(0, 0), (3, 0)}, a.bottom_contact()
     s = Block(2, "slope", "red", (0, 0, 0), 180)
-    assert s.top_contact() == {(0, 1), (1, 1)}, s.top_contact()
+    assert s.top_contact() == {(0, 0), (1, 0)}, s.top_contact()
 
 
 if __name__ == "__main__":
