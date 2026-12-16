@@ -47,7 +47,7 @@ func _build_environment() -> void:
 	sky_mat.sky_top_color = Color(0.38, 0.56, 0.86)
 	sky_mat.sky_horizon_color = Color(0.72, 0.80, 0.90)
 	sky_mat.ground_horizon_color = Color(0.62, 0.66, 0.60)
-	sky_mat.ground_bottom_color = Color(0.25, 0.30, 0.20)
+	sky_mat.ground_bottom_color = Color(0.42, 0.40, 0.32)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
@@ -55,10 +55,13 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.8
+	# 하늘빛만 받으면 아랫면(아치 안쪽, 창 윗면)이 진한 파랑이 된다 → 땅에서 튀는 따뜻한 빛을 섞는다
+	env.ambient_light_sky_contribution = 0.55
+	env.ambient_light_color = Color(0.78, 0.74, 0.66)
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.ssao_enabled = true
 	env.ssao_radius = 0.6
-	env.ssao_intensity = 1.6
+	env.ssao_intensity = 1.1
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	we.environment = env

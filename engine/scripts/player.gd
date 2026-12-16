@@ -8,15 +8,19 @@ signal aim_changed(field: BrickField, block_id: int)
 @export var mouse_sensitivity := 0.0025  ## rad / px
 @export var stick_sensitivity := 2.8     ## rad / s
 @export var reach := 3.0             ## 손 닿는 거리 (m)
+@export var step_height := 0.25      ## 자동으로 올라서는 높이 (m). 블록 1단 = 0.228 m, 2단은 못 오른다
 
 @onready var cam: Camera3D = $Camera3D
 
 var aim_field: BrickField = null
+var _cam_y := 0.0  ## 카메라 기본 높이. 올라설 때 카메라만 부드럽게 따라 올라간다
 var aim_id := -1
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 
 func _ready() -> void:
+	floor_snap_length = step_height + 0.05
+	_cam_y = cam.position.y
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -49,8 +53,34 @@ func _physics_process(dt: float) -> void:
 			velocity.y = jump_speed
 	else:
 		velocity.y -= _gravity * dt
+	cam.position.y = move_toward(cam.position.y, _cam_y, 1.6 * dt)
+	if is_on_floor():
+		_try_step(dt)
 	move_and_slide()
 	update_aim()
+
+
+func _try_step(dt: float) -> void:
+	## 앞이 막혔고 step_height 위로 올리면 지나갈 수 있으면, 그 높이로 올려 세운다 (블록 1단 자동 오르기).
+	## 몸 충돌은 원기둥: 바닥이 평평해야 모서리에 걸치지 않고 블록 윗면에 바로 선다.
+	var h := Vector3(velocity.x, 0.0, velocity.z) * dt
+	if h.length() < 0.0001:
+		return
+	var xf := global_transform
+	if not test_move(xf, h):
+		return  # 막히지 않음
+	var up := Vector3(0.0, step_height, 0.0)
+	if test_move(xf, up):
+		return  # 머리 위가 막힘
+	var xf_up := xf.translated(up)
+	if test_move(xf_up, h):
+		return  # 올라가도 막힘 (2단 이상)
+	var xf_fwd := xf_up.translated(h)
+	var col := KinematicCollision3D.new()
+	if test_move(xf_fwd, -up, col):
+		var before := global_position.y
+		global_position = xf_fwd.origin + col.get_travel()
+		cam.position.y -= global_position.y - before
 
 
 func update_aim() -> void:

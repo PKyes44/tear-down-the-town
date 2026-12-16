@@ -4,6 +4,7 @@ extends SceneTree
 ## 2. 모든 블록: 메쉬 AABB × 인스턴스 변환의 중심 = 칸 상자 중심 (≤ 2 mm), 칸 상자 안에 들어감
 ## 3. 맨 위 블록을 위에서 레이캐스트하면 그 블록 id 가 잡힌다 (콜리전 ↔ id 매핑)
 ## 4. 플레이어가 그 블록을 조준하면 aim_changed 가 그 id 를 낸다
+## 5. 블록 1단(0.228 m) 높이는 걸어서 자동으로 올라선다, 2단(0.456 m)은 막힌다
 
 var fails := 0
 
@@ -80,9 +81,38 @@ func _run() -> void:
 	player.set_physics_process(false)  # 중력·충돌로 밀리지 않게 고정
 	player.rotation.y = 0.0
 	player.cam.rotation.x = deg_to_rad(-88.0)
-	player.global_position = Vector3(c.x, c.y + 0.5 - 1.45, c.z)  # 눈이 블록 위 0.5 m
+	player.global_position = Vector3(c.x, c.y + 0.5 - 1.3, c.z)  # 눈이 블록 위 0.5 m
 	player.update_aim()
 	check(seen[0] == top_id or player.aim_id == top_id, "조준 → aim_changed id %d (기대 %d)" % [player.aim_id, top_id])
+
+	# 5. 자동 오르기
+	player.set_physics_process(true)
+	for case in [[1, true], [2, false]]:
+		var layers: int = case[0]
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(2.0, Bricks.GL * layers, 3.0)
+		cs.shape = bx
+		body.add_child(cs)
+		body.position = Vector3(11.0, Bricks.GL * layers * 0.5, 9.0)
+		main.add_child(body)
+		player.velocity = Vector3.ZERO
+		player.rotation.y = 0.0
+		player.global_position = Vector3(11.0, 0.02, 11.2)
+		for i in 5:
+			await physics_frame
+		Input.action_press("move_forward")
+		for i in 40:
+			await physics_frame
+		Input.action_release("move_forward")
+		for i in 10:
+			await physics_frame
+		var y := player.global_position.y
+		var climbed := y > Bricks.GL * layers - 0.03
+		check(climbed == case[1], "%d단 높이 오르기: y=%.3f, 올라감=%s (기대 %s)" % [layers, y, climbed, case[1]])
+		body.free()
+		await physics_frame
 
 	print("\n%s: 실패 %d" % ["OK" if fails == 0 else "NG", fails])
 	quit(1 if fails else 0)
