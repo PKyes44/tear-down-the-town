@@ -12,6 +12,7 @@ var overlay: Node3D
 var sfx: Node
 var dismantle: Node
 var debris: DebrisPile
+var skill_tree: CanvasLayer
 
 
 func _ready() -> void:
@@ -55,6 +56,12 @@ func _ready() -> void:
 	dismantle.full.connect(hud.flash_full)
 	dismantle.collapse_changed.connect(func(): hud.set_collapse(dismantle.collapse_mode, dismantle.preview, dismantle.hold))
 	_on_dismantle_changed()
+	# 스킬창 (Tab). 열려 있는 동안 게임은 멈춘다 → 소리만 계속 나게
+	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
+	skill_tree = preload("res://scripts/skill_tree.gd").new()
+	skill_tree.name = "SkillTree"
+	skill_tree.sfx = sfx
+	add_child(skill_tree)
 
 
 func _on_dismantle_changed() -> void:

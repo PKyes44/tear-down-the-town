@@ -33,8 +33,15 @@ func _ready() -> void:
 	collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE | BrickField.LAYER_DEBRIS
 	collision_layer = BrickField.LAYER_PLAYER  # 떨어지거나 던진 블록이 플레이어에 걸리지 않게
 	_cam_y = cam.position.y
+	Skills.changed.connect(_apply_skills)
+	_apply_skills()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _apply_skills() -> void:
+	walk_speed = Skills.stat("walk_speed")
+	climb_speed = Skills.stat("climb_speed")
 
 
 func _unhandled_input(event: InputEvent) -> void:

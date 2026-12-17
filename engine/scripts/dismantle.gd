@@ -23,9 +23,12 @@ signal collapse_changed  ## 붕괴 모드·미리보기·누르는 진행도가 
 const UNDO_MAX := 10
 const CARRY_MAX := 4  ## 한 번에 들 수 있는 블록 수 (2026-12-17 사용자 결정 4개, balance.json carry_max, 스킬로 늘릴 여지)
 const BALANCE := "res://data/balance.json"
-const REACH_NORMAL := 3.0
+const REACH_NORMAL := 3.0  ## 기본값. 실제 값은 reach_normal (스킬 "긴 팔")
 const HIGH_M := 0.6  ## 이보다 높이 멈춘 떨어진 블록은 바깥으로 밀어 떨어뜨린다
-const PULL_REPEAT := 0.12
+const PULL_REPEAT := 0.12  ## 기본값. 실제 값은 pull_repeat (스킬 "빠른 손")
+var pull_repeat := PULL_REPEAT
+var reach_normal := REACH_NORMAL
+var throw_speed := 6.0
 const HINT_TIME := 1.6
 const C_FREE := Color(1.0, 0.97, 0.85)
 const C_RISKY := Color(1.0, 0.30, 0.25)
@@ -66,6 +69,8 @@ var _time := 0.0
 func setup(p: CharacterBody3D, hl: Node, ov: Node, fx: Node, pile: DebrisPile) -> void:
 	bal = JSON.parse_string(FileAccess.get_file_as_string(BALANCE))
 	carry_max = int(bal.get("carry_max", CARRY_MAX))
+	Skills.changed.connect(apply_skills)
+	apply_skills.call_deferred()
 	debris = pile
 	player = p
 	highlight = hl
@@ -145,10 +150,10 @@ func _process(dt: float) -> void:
 		_hint_until = 0.0
 		overlay.clear_layer("hint")
 		overlay.clear_layer("shake")
-	if Input.is_action_pressed("interact") and can_pull(aim_state) and not is_full() and _time - _last_pull >= PULL_REPEAT \
+	if Input.is_action_pressed("interact") and can_pull(aim_state) and not is_full() and _time - _last_pull >= pull_repeat \
 			and not Input.is_action_just_pressed("interact"):
 		try_pull(aim_field, aim_id)
-	elif Input.is_action_pressed("interact") and aim_state == "debris" and not is_full() and _time - _last_pull >= PULL_REPEAT \
+	elif Input.is_action_pressed("interact") and aim_state == "debris" and not is_full() and _time - _last_pull >= pull_repeat \
 			and not Input.is_action_just_pressed("interact"):
 		pick_debris(aim_pile, aim_item)
 	# 통제 붕괴: 길게 누르기
@@ -290,7 +295,7 @@ func toggle_ladder() -> String:
 		return "picked"
 	var cam: Camera3D = player.cam
 	var from := cam.global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * REACH_NORMAL)
+	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * reach_normal)
 	q.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE | BrickField.LAYER_DEBRIS
 	var space := player.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(q)
@@ -347,7 +352,7 @@ func throw_block() -> String:
 	rng.randomize()
 	var e := _spawn_falling(b, xf, box, start, rng)
 	var rb: RigidBody3D = e[0]
-	rb.linear_velocity = fwd * THROW_SPEED + Vector3.UP * 1.5
+	rb.linear_velocity = fwd * throw_speed + Vector3.UP * 1.5
 	rb.angular_velocity = Vector3(rng.randf_range(-3, 3), rng.randf_range(-1, 1), rng.randf_range(-3, 3))
 	_thrown.append({"rb": rb, "block": b, "mesh_local": e[2], "t": 0.0})
 	changed.emit()  # 던질 때·떨어질 때 소리 없음 (2026-12-17 사용자 결정)
@@ -382,9 +387,22 @@ func is_throwing() -> bool:
 var _test_hold := false  ## 테스트에서 길게 누르기를 흉내 낸다
 
 
+func apply_skills() -> void:
+	## 스킬 트리 값 적용 (Skills.changed). 기본값은 balance.json / 상수
+	carry_max = int(Skills.stat("carry_max", float(bal.get("carry_max", CARRY_MAX))))
+	pull_repeat = Skills.stat("pull_repeat", PULL_REPEAT)
+	reach_normal = Skills.stat("reach", REACH_NORMAL)
+	throw_speed = Skills.stat("throw_speed", THROW_SPEED)
+	if collapse_mode and not Skills.collapse:
+		set_collapse_mode(false)  # 초기화로 스킬을 잃음
+	elif not collapse_mode:
+		player.reach = reach_normal
+	changed.emit()
+
+
 func set_collapse_mode(on: bool) -> void:
 	collapse_mode = on
-	player.reach = float(bal["collapse_reach_m"]) if on else REACH_NORMAL
+	player.reach = float(bal["collapse_reach_m"]) if on else reach_normal
 	sfx.play("place" if on else "undo")
 	player.update_aim()
 	refresh_aim()
@@ -403,7 +421,7 @@ func collapse_chunk(f: BrickField, id: int) -> Array[int]:
 		if s.layer(b) >= L:
 			var c := f.block_global_aabb(b).get_center()
 			dist[b] = Vector2(c.x - c0.x, c.z - c0.z).length()
-	var r := float(bal["collapse_radius_m"])
+	var r := Skills.stat("collapse_radius", float(bal["collapse_radius_m"]))
 	while r >= 0.0:
 		var core: Array[int] = []
 		for b in dist:

@@ -10,11 +10,11 @@
 |---|---|---|
 | 이동 | WASD | 왼쪽 스틱 |
 | 시점 | 마우스 | 오른쪽 스틱 |
-| 점프 (공중에서 한 번 더 = 더블점프 스킬, 프로토타입에서는 기본 켜짐) | Space | A |
-| 더블점프 스킬 켜기/끄기 (시험용, 기본 켜짐) | F4 | - |
+| 점프 (공중에서 한 번 더 = 더블점프 스킬) | Space | A |
+| 스킬창 열기/닫기 (게임 멈춤. 카드 클릭 = 1레벨 배우기, 오른쪽 위 초기화 = 무료로 SP 전부 돌려받기) | Tab | Start |
+| 시험용 SP +5 | F6 | - |
 | 든 블록 내려놓기 (임시, 4c 창고 전까지) | G | Y |
-| 통제 붕괴 모드 켜기/끄기 (스킬. 프로토타입에서는 해금 상태. 켜면 조준만 해도 미리보기, 길게 눌러 무너뜨림) | C | RB |
-| 통제 붕괴 스킬 켜기/끄기 (시험용, 기본 켜짐) | F5 | - |
+| 통제 붕괴 모드 켜기/끄기 (스킬창에서 배운 뒤. 켜면 조준만 해도 미리보기, 길게 눌러 무너뜨림) | C | RB |
 | 든 블록 던지기 (맨 위 1개) | 우클릭 | LT |
 | 사다리 놓기/회수 (조준한 벽에 기대거나 바닥에 세움). 사다리 앞에서 W/S 로 오르내림, 벽에 기대면 벽 꼭대기까지 늘어나고 맨 위에서 W 를 계속 누르면 벽·지붕 위로 올라탐, 점프로 내림 | Q | X |
 | 블록 1단 오르기 | 그냥 걸어가면 자동 | |
@@ -34,6 +34,7 @@ godot --headless --path engine --script res://tests/test_4a.gd        # 블록 �
 godot --headless --path engine --script res://tests/test_structure.gd # 구조 판정 = Python structure.py
 godot --headless --path engine --script res://tests/test_4b.gd        # 뽑기·잠김·힌트·되돌리기·끝까지 해체
 godot --headless --path engine --script res://tests/test_roof_walk.gd # 사다리로 올라탄 뒤 지붕 위 이동 중 몸·카메라가 블록과 겹치지 않음
+godot --headless --path engine --script res://tests/test_skills.gd    # 스킬 트리: SP 사기·선행 조건·준비 중·효과 적용·초기화·Tab
 godot --headless --path engine --script res://tests/test_ladder.gd    # 사다리 놓기·늘어남·오르기·올라타기·지붕 손 닿기·벽 없어지면 눕기
 godot --headless --path engine --script res://tests/test_collapse.gd  # 통제 붕괴·떨어진 블록 줍기·지붕 내리기
 godot --path engine --script res://tests/shot.gd -- <폴더>          # 스크린샷 3장
@@ -46,7 +47,8 @@ godot --path engine --script res://tests/shot.gd -- <폴더>          # 스크�
 - `scripts/player.gd` 1인칭 이동, 손 닿는 거리 3 m 조준
 - `scripts/structure.gd` 구조 판정 (structure.py 이식). 기준값: `python -I tools/export_structure_fixture.py`
 - `scripts/dismantle.gd` 해체 규칙: 조준 상태 흰/노랑/빨강, 붕괴 예측, 먼저 뺄 블록 힌트, 되돌리기
-- `scripts/skills.gd` 스킬 상태 autoload (더블점프)
+- `scripts/skills.gd` 스킬 상태 autoload (SP, 레벨, 효과 stat). 데이터 `data/skills.json`
+- `scripts/skill_tree.gd` + `skill_icons.gd` 스킬창 (Tab, 코르크판 + 아이콘 카드)
 - `scripts/ladder.gd` 기본 공구 사다리 (임시 박스 형태)
 - `scripts/debris_pile.gd` 통제 붕괴로 바닥에 떨어진 블록 더미 (MultiMesh + 회전 박스 충돌)
 - `scripts/held_stack.gd` 화면 오른쪽 아래 오른손 + 든 블록 (한도 4)
