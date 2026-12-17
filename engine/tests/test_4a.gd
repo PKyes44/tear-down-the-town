@@ -118,7 +118,7 @@ func _run() -> void:
 	# 6. 더블점프
 	var peaks := {}
 	var skills: Node = root.get_node("Skills")  # autoload (--script 로 실행한 스크립트에서는 전역 이름을 못 씀)
-	check(not skills.double_jump, "더블점프는 기본 꺼짐 (스킬)")
+	check(skills.double_jump == skills.PROTOTYPE_ALL_UNLOCKED, "더블점프 기본값 = 프로토타입 전부 해금 (%s)" % skills.double_jump)
 	for mode in ["single", "double", "double_off"]:
 		skills.double_jump = mode != "double_off"
 		player.velocity = Vector3.ZERO

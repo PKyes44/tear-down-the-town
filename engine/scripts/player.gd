@@ -15,6 +15,7 @@ signal mounted(ladder: Ladder)
 @onready var cam: Camera3D = $Camera3D
 
 var aim_field: BrickField = null
+const CAM_LAG_MAX := 0.12  ## 계단 오를 때 카메라가 몸보다 늦게 따라오는 최대 거리 (m)
 var _cam_y := 0.0  ## 카메라 기본 높이. 올라설 때 카메라만 부드럽게 따라 올라간다
 var aim_id := -1
 var aim_pile: DebrisPile = null
@@ -60,7 +61,9 @@ func _physics_process(dt: float) -> void:
 	if _mounting:
 		update_aim()
 		return
-	if ladder != null and _ladder_cooldown <= 0.0 and not ladder.lying and _climb(input, dt):
+	# 사다리 맨 위보다 높은 곳(지붕 위 등)에서 사다리 영역에 들어가도 붙지 않는다 (사다리 높이로 끌어내리면 블록을 뚫음)
+	if ladder != null and _ladder_cooldown <= 0.0 and not ladder.lying \
+			and global_position.y <= ladder.top_y() + 0.1 and _climb(input, dt):
 		return
 	var dir := transform.basis * Vector3(input.x, 0.0, input.y)
 	velocity.x = dir.x * walk_speed
@@ -71,7 +74,8 @@ func _physics_process(dt: float) -> void:
 		velocity.y -= _gravity * dt
 	if Input.is_action_just_pressed("jump"):
 		try_jump()
-	cam.position.y = move_toward(cam.position.y, _cam_y, 1.6 * dt)
+	# 계단 오르기 후 카메라가 천천히 따라오되, 연속으로 오를 때 몸 아래로 처지지 않게 처짐 한도를 둔다
+	cam.position.y = move_toward(cam.position.y, _cam_y, maxf(1.6, (_cam_y - cam.position.y) * 10.0) * dt)
 	if is_on_floor():
 		_try_step(dt)
 	move_and_slide()
@@ -108,33 +112,56 @@ var _mounting := false
 
 
 func try_mount() -> bool:
-	## 사다리 맨 위에서 앞(벽 쪽)으로 올라탄다: 벽 너머 0.2~0.8 m 지점의 윗면을 찾아 몸이 들어가면 그쪽으로 옮긴다
+	## 사다리 맨 위에서 앞(벽 쪽)으로 올라탄다.
+	## 벽 너머 0.3~0.9 m 지점마다 몸(원기둥)을 위에서 내려 실제로 설 높이를 찾고,
+	## 지금 자리에서 "위로 → 앞으로" 가는 길과 도착 자리가 모두 비어 있을 때만 옮긴다 (블록 통과 금지).
 	if _mounting:
 		return true
 	var back := -ladder.global_basis.z
-	var space := get_world_3d().direct_space_state
-	for d: float in [0.3, 0.5, 0.7, 0.9]:
+	var top := ladder.top_y()
+	for d: float in [0.3, 0.45, 0.6, 0.75, 0.9]:
 		var p := ladder.global_position + back * (Ladder.WALL_GAP + d)
-		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, ladder.top_y() + 1.8, p.z), Vector3(p.x, ladder.top_y() - 0.6, p.z))
-		q.collision_mask = BrickField.LAYER_STRUCTURE | BrickField.LAYER_GROUND
-		var hit := space.intersect_ray(q)
-		if hit.is_empty():
+		var high := Transform3D(global_basis, Vector3(p.x, top + 1.8, p.z))
+		if not _fits(high):
 			continue
-		var target := Vector3(p.x, (hit["position"] as Vector3).y + 0.02, p.z)
-		var xf := Transform3D(global_basis, target)
-		if test_move(xf, Vector3.UP * 0.05):
-			continue  # 몸이 들어가지 않음 (지붕 경사 밑 등)
+		var col := KinematicCollision3D.new()
+		if not test_move(high, Vector3.DOWN * 2.6, col):
+			continue  # 받칠 면 없음
+		var target := high.origin + col.get_travel() + Vector3.UP * 0.01
+		if target.y < top - 0.3 or not _fits(Transform3D(global_basis, target)):
+			continue
+		var lift := Vector3.UP * (target.y - global_position.y + 0.04)
+		if lift.y < 0.0:
+			lift = Vector3.ZERO
+		var mid := global_transform.translated(lift)
+		if (lift != Vector3.ZERO and test_move(global_transform, lift)):
+			continue  # 머리 위가 막힘
+		var across := Vector3(target.x - mid.origin.x, 0.0, target.z - mid.origin.z)
+		if test_move(mid, across):
+			continue  # 가는 길에 블록
 		_mounting = true
 		var l := ladder
 		ladder = null
 		_ladder_cooldown = 0.8
 		var tw := create_tween()
-		tw.tween_property(self, "global_position", global_position + Vector3.UP * (target.y - global_position.y + 0.05), 0.2)
-		tw.tween_property(self, "global_position", target, 0.25)
+		tw.tween_property(self, "global_position", mid.origin, 0.2)
+		tw.tween_property(self, "global_position", mid.origin + across, 0.25)
 		tw.tween_callback(_end_mount)
 		mounted.emit(l)
 		return true
 	return false
+
+
+func _fits(xf: Transform3D) -> bool:
+	## 이 자리에 몸이 블록과 겹치지 않고 들어가는가
+	var shape_node := $Collision as CollisionShape3D
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape_node.shape
+	q.transform = xf * shape_node.transform
+	q.collision_mask = collision_mask
+	q.margin = 0.0
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 func _end_mount() -> void:
@@ -151,8 +178,6 @@ func climb_step(up: float, dt: float) -> void:
 	if global_position.y >= ladder.top_y() and velocity.y > 0.0:
 		velocity.y = 0.0
 	move_and_slide()
-	if global_position.y > ladder.top_y():
-		global_position.y = ladder.top_y()
 	update_aim()
 
 
@@ -189,7 +214,7 @@ func _try_step(dt: float) -> void:
 	if test_move(xf_fwd, -up, col):
 		var before := global_position.y
 		global_position = xf_fwd.origin + col.get_travel()
-		cam.position.y -= global_position.y - before
+		cam.position.y = maxf(cam.position.y - (global_position.y - before), _cam_y - CAM_LAG_MAX)
 
 
 func update_aim() -> void:
