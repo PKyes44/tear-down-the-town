@@ -3,6 +3,7 @@
   python -I tools/sync_engine.py
 
 - export/bricks/bricks.glb            -> engine/assets/bricks/bricks.glb
+- export/props/*.glb / *.json        -> engine/assets/props/, engine/data/props/
 - export/plots/plot_<n>/*.json        -> engine/data/plots/plot_<n>/
 - export/town/*.json                  -> engine/data/town/
 - design/balance.json -> engine/data/balance.json
@@ -28,6 +29,10 @@ def copy(src: Path, dst: Path) -> None:
 
 def main() -> None:
     copy(ROOT / "export/bricks/bricks.glb", ENG / "assets/bricks/bricks.glb")
+    for f in sorted((ROOT / "export/props").glob("*.glb")):
+        copy(f, ENG / "assets/props" / f.name)
+    for f in sorted((ROOT / "export/props").glob("*.json")):
+        copy(f, ENG / "data/props" / f.name)
     for plot_dir in sorted((ROOT / "export/plots").glob("plot_*")):
         for f in sorted(plot_dir.glob("*.json")):
             copy(f, ENG / "data/plots" / plot_dir.name / f.name)

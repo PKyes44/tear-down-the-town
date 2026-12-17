@@ -6,7 +6,7 @@ extends Node3D
 ## - 선반: 공용 창고. 종류×색별 수량 (견본 블록 + 숫자)
 ## - 현장 수거함 (스킬): B 로 부지 앞에 놓고, 넣은 블록은 다 차거나 시간이 되면 입고함으로 (손 운반 왕복 줄이기)
 ## - 코르크보드: 클릭하면 스킬창. 스킬 초기화는 작업장 안에서만 (CLAUDE.md 3장)
-## 형태는 코드로 만든 단순 박스 플레이스홀더 (CLAUDE.md 8장)
+## 형태: blender/props/workshop.py 가 만든 대장간풍 모델 (없으면 상자 플레이스홀더). 판정 상자는 코드에서 따로 (CLAUDE.md 8장)
 
 signal changed
 signal board_pressed   ## 코르크보드 클릭 → 스킬창
@@ -15,6 +15,8 @@ const SIZE := Vector2(6.0, 5.0)    ## 바닥 (x, z) m
 const REACH := 3.0
 const C_WOOD := Color(0.55, 0.40, 0.27)
 const C_WOOD_DARK := Color(0.38, 0.27, 0.18)
+const MODEL := "res://assets/props/workshop.glb"        ## 대장간풍 모델 (blender/props/workshop.py)
+const MODEL_COL := "res://data/props/workshop_col.json" ## 모델 장식 콜리전 상자 + 불빛 위치
 
 static var by_body := {}   ## 몸 RID -> 이름 ("intake" | "wash" | "glue" | "shelf" | "board")
 
@@ -31,6 +33,7 @@ var _test_hold := ""       ## 테스트: 이 작업대를 누르고 있는 것�
 var _labels := {}
 var _shelf_root: Node3D
 var _bodies: Array[RID] = []
+var _placeholders: Array[Node3D] = []  ## 모델이 있으면 숨기는 상자 플레이스홀더 (판정 상자는 그대로)
 ## 현장 수거함 (운반 2단계 스킬 c_field_bin, 2026-12-17 사용자 OK). 부지 앞에 놓고 넣으면 작업장 입고함으로 보낸다
 var bin: Node3D = null
 var bin_items: Array = []
@@ -50,6 +53,7 @@ func setup(p: CharacterBody3D, balance: Dictionary, fx: Node) -> void:
 	_station("glue", Vector3(1.1, 0, -1.9), Vector3(1.1, 0.85, 0.6), C_WOOD, Color(0.95, 0.80, 0.30))
 	_station("shelf", Vector3(2.75, 0, 0.2), Vector3(0.4, 2.0, 2.8), C_WOOD_DARK, C_WOOD)
 	_station("board", Vector3(-2.85, 0, 0.7), Vector3(0.12, 1.7, 1.4), C_WOOD_DARK, Color(0.66, 0.50, 0.33))
+	_load_model()
 	_shelf_root = Node3D.new()
 	_shelf_root.name = "ShelfItems"
 	add_child(_shelf_root)
@@ -353,6 +357,39 @@ func _rebuild_shelf() -> void:
 		_shelf_root.add_child(l)
 
 
+func _load_model() -> void:
+	## 대장간풍 작업장 모델. 작업대 판정 상자는 그대로 두고, 상자 플레이스홀더만 숨긴다
+	if not ResourceLoader.exists(MODEL):
+		return
+	var scene: PackedScene = load(MODEL)
+	var m := scene.instantiate()
+	m.name = "Model"
+	add_child(m)
+	for n in _placeholders:
+		n.visible = false
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MODEL_COL))
+	for b in meta.get("boxes", []):
+		var c: Array = b["center"]
+		var sz: Array = b["size"]
+		_body("floor", Vector3(c[0], c[1], c[2]), Vector3(sz[0], sz[1], sz[2]))  # "floor" = 조준 이름 없음
+	var lights: Dictionary = meta.get("lights", {})
+	if lights.has("forge"):
+		var f: Array = lights["forge"]
+		_light(Vector3(f[0], f[1], f[2]), Color(1.0, 0.55, 0.25), 1.6, 3.5)
+	for l in lights.get("lanterns", []):
+		_light(Vector3(l[0], l[1], l[2]), Color(1.0, 0.82, 0.55), 0.9, 4.0)
+
+
+func _light(pos: Vector3, c: Color, energy: float, rng: float) -> void:
+	var o := OmniLight3D.new()
+	o.position = pos
+	o.light_color = c
+	o.light_energy = energy
+	o.omni_range = rng
+	o.shadow_enabled = false
+	add_child(o)
+
+
 func _floor() -> void:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -361,6 +398,7 @@ func _floor() -> void:
 	mi.position.y = 0.025
 	mi.material_override = _mat(Color(0.62, 0.52, 0.40))
 	add_child(mi)
+	_placeholders.append(mi)
 	_body("floor", Vector3(0, 0.025, 0), bm.size)
 
 
@@ -369,6 +407,7 @@ func _station(name: String, pos: Vector3, size: Vector3, body_col: Color, top_co
 	root.name = name.capitalize()
 	root.position = pos
 	add_child(root)
+	_placeholders.append(root)
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size

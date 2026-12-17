@@ -9,3 +9,5 @@ export/**/*.glb binary
 # 엔진용 사본 (tools/sync_engine.py 가 export/ 에서 복사). 작은 파일이라 LFS 제외
 engine/assets/bricks/** -filter -diff -merge
 engine/assets/bricks/*.glb binary
+engine/assets/props/** -filter -diff -merge
+engine/assets/props/*.glb binary
