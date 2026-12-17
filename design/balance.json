@@ -1,0 +1,14 @@
+{
+ "_note": "초안 (B7 에서 재조정). 시간 단위 초. 통제 붕괴 비율 공식은 CLAUDE.md 2장.",
+ "t_dismantle": 0.57,
+ "t_collapse_hold": 1.0,
+ "t_pickup_debris": 0.25,
+ "t_glue": 2.0,
+ "t_broken_restore": 6.0,
+ "collapse_ratio": 1.2,
+ "collapse_radius_m": 1.5,
+ "collapse_reach_m": 6.0,
+ "collapse_max_bodies": 80,
+ "collapse_settle_s": 1.8,
+ "carry_max": 20
+}

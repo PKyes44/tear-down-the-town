@@ -206,6 +206,28 @@ func collapse_set(id: int) -> Array[int]:
 	return out
 
 
+func collapse_set_multi(ids: Array) -> Array[int]:
+	## ids 를 한꺼번에 빼면 무너지는 블록 (ids 제외). 통제 붕괴 덩어리 계산용.
+	var removed := {}
+	for i in ids:
+		removed[i] = true
+	var seen := {GROUND: true}
+	var q: Array[int] = [GROUND]
+	var head := 0
+	while head < q.size():
+		var u := q[head]
+		head += 1
+		for v in _adj[u]:
+			if not seen.has(v) and not removed.has(v):
+				seen[v] = true
+				q.append(v)
+	var out: Array[int] = []
+	for b in blocks:
+		if not seen.has(b) and not removed.has(b):
+			out.append(b)
+	return out
+
+
 func is_pullable(id: int) -> bool:
 	return not is_risky(id)
 

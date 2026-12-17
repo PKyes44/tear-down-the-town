@@ -13,6 +13,7 @@
 | 점프 (공중에서 한 번 더 = 더블점프 스킬, 기본 꺼짐) | Space | A |
 | 더블점프 스킬 켜기/끄기 (시험용) | F4 | - |
 | 든 블록 내려놓기 (임시, 4c 창고 전까지) | G | Y |
+| 통제 붕괴 모드 켜기/끄기 (켜면 조준만 해도 미리보기, 길게 눌러 무너뜨림) | C | RB |
 | 블록 1단 오르기 | 그냥 걸어가면 자동 | |
 | 블록 뽑기 (누르고 있으면 연속) | 왼쪽 클릭 | RT |
 | 되돌리기 (최근 10개) | Ctrl+Z | LB |
@@ -29,6 +30,7 @@ godot --headless --path engine --import
 godot --headless --path engine --script res://tests/test_4a.gd        # 블록 수, 회전·위치, 콜리전↔id, 조준, 오르기
 godot --headless --path engine --script res://tests/test_structure.gd # 구조 판정 = Python structure.py
 godot --headless --path engine --script res://tests/test_4b.gd        # 뽑기·잠김·힌트·되돌리기·끝까지 해체
+godot --headless --path engine --script res://tests/test_collapse.gd  # 통제 붕괴·떨어진 블록 줍기·지붕 내리기
 godot --path engine --script res://tests/shot.gd -- <폴더>          # 스크린샷 3장
 ```
 
@@ -40,6 +42,7 @@ godot --path engine --script res://tests/shot.gd -- <폴더>          # 스크�
 - `scripts/structure.gd` 구조 판정 (structure.py 이식). 기준값: `python -I tools/export_structure_fixture.py`
 - `scripts/dismantle.gd` 해체 규칙: 조준 상태 흰/노랑/빨강, 붕괴 예측, 먼저 뺄 블록 힌트, 되돌리기
 - `scripts/skills.gd` 스킬 상태 autoload (더블점프)
+- `scripts/debris_pile.gd` 통제 붕괴로 바닥에 떨어진 블록 더미 (MultiMesh + 회전 박스 충돌)
 - `scripts/held_stack.gd` 화면 아래 장갑 손 + 든 블록 더미 (최근 5개, 한도 20)
 - `scripts/brick_overlay.gd` + `shaders/overlay.gdshader` 하이라이트 겹그림 (흔들림)
 - `scripts/sfx.gd` 코드로 합성한 임시 효과음

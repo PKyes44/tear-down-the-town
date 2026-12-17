@@ -11,6 +11,7 @@ var hud: CanvasLayer
 var overlay: Node3D
 var sfx: Node
 var dismantle: Node
+var debris: DebrisPile
 
 
 func _ready() -> void:
@@ -43,12 +44,16 @@ func _ready() -> void:
 	sfx = preload("res://scripts/sfx.gd").new()
 	sfx.name = "Sfx"
 	add_child(sfx)
+	debris = DebrisPile.new()
+	debris.name = "Debris"
+	add_child(debris)
 	dismantle = preload("res://scripts/dismantle.gd").new()
 	dismantle.name = "Dismantle"
 	add_child(dismantle)
-	dismantle.setup(player, highlight, overlay, sfx)
+	dismantle.setup(player, highlight, overlay, sfx, debris)
 	dismantle.changed.connect(_on_dismantle_changed)
 	dismantle.full.connect(hud.flash_full)
+	dismantle.collapse_changed.connect(func(): hud.set_collapse(dismantle.collapse_mode, dismantle.preview, dismantle.hold))
 	_on_dismantle_changed()
 
 

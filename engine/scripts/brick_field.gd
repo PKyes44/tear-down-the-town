@@ -9,6 +9,11 @@ const BRICK_SHADER := preload("res://shaders/brick.gdshader")
 
 ## 바디 RID → BrickField (조준 레이캐스트 결과를 필드로 되돌릴 때 쓴다)
 static var by_body := {}
+## 충돌 레이어: 1 = 바닥·떨어진 블록 더미, 2 = 건물(구조), 3 = 떨어지는 중인 블록.
+## 무너지는 블록은 건물과 부딪히지 않고 바닥까지 떨어진다 (사용자 결정 2026-12-17).
+const LAYER_GROUND := 1
+const LAYER_STRUCTURE := 2
+const LAYER_FALLING := 4
 
 var field_id := ""
 var blocks := {}          ## id -> Dictionary (old.json 항목 그대로)
@@ -88,6 +93,7 @@ func _aging(b: Dictionary, pos: Vector3i, max_layer: int, aged: bool) -> Color:
 func _build_collision(list: Array) -> void:
 	_body = PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(_body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_collision_layer(_body, LAYER_STRUCTURE)
 	PhysicsServer3D.body_set_space(_body, get_world_3d().space)
 	PhysicsServer3D.body_set_state(_body, PhysicsServer3D.BODY_STATE_TRANSFORM, global_transform)
 	for b in list:
@@ -165,6 +171,35 @@ func type_count(type: String) -> int:
 
 func instance_transform_of(id: int) -> Transform3D:
 	return _xf[id]
+
+
+func structure_center() -> Vector3:
+	## 남은 구조의 칸 중심 평균 (필드 로컬)
+	var c := Vector3.ZERO
+	var n := 0
+	for id in structure.blocks:
+		c += block_aabb(id).get_center()
+		n += 1
+	return c / maxi(n, 1)
+
+
+func overlaps_structure(global_box: AABB) -> bool:
+	## 전역 AABB 가 남은 구조 블록 칸과 겹치는가 (조금 줄여서 맞닿음은 제외)
+	var box := global_box.grow(-0.01)
+	var inv := global_transform.affine_inverse()
+	var lb := inv * box
+	var x0 := int(floor(lb.position.x / Bricks.GX))
+	var x1 := int(floor(lb.end.x / Bricks.GX))
+	var y0 := int(floor(-lb.end.z / Bricks.GX))
+	var y1 := int(floor(-lb.position.z / Bricks.GX))
+	var l0 := maxi(0, int(floor(lb.position.y / Bricks.GL)))
+	var l1 := int(floor(lb.end.y / Bricks.GL))
+	for L in range(l0, l1 + 1):
+		for x in range(x0, x1 + 1):
+			for y in range(y0, y1 + 1):
+				if structure.occ.has(Vector3i(x, y, L)):
+					return true
+	return false
 
 
 func _exit_tree() -> void:

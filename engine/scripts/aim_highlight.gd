@@ -18,11 +18,16 @@ func _ready() -> void:
 
 
 func show_block(field: BrickField, id: int) -> void:
-	_im.clear_surfaces()
 	if field == null or id < 0:
+		_im.clear_surfaces()
 		visible = false
 		return
-	var box := field.block_global_aabb(id).grow(GROW)
+	show_box(field.block_global_aabb(id))
+
+
+func show_box(aabb: AABB) -> void:
+	_im.clear_surfaces()
+	var box := aabb.grow(GROW)
 	var c: Array[Vector3] = []
 	for i in 8:
 		c.append(box.get_endpoint(i))

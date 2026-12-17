@@ -2,6 +2,7 @@ extends CharacterBody3D
 ## 1인칭 이동과 조준. 조준한 블록은 (field, id) 로 알린다.
 
 signal aim_changed(field: BrickField, block_id: int)
+signal debris_aim_changed(pile: DebrisPile, item_id: int)
 
 @export var walk_speed := 4.0        ## m/s
 @export var jump_speed := 3.2
@@ -15,6 +16,8 @@ signal aim_changed(field: BrickField, block_id: int)
 var aim_field: BrickField = null
 var _cam_y := 0.0  ## 카메라 기본 높이. 올라설 때 카메라만 부드럽게 따라 올라간다
 var aim_id := -1
+var aim_pile: DebrisPile = null
+var aim_item := -1
 var aim_point := Vector3.ZERO  ## 조준 레이가 닿은 점
 var _air_jumps_left := 0  ## 이번 체공에서 남은 공중 점프 (더블점프 스킬)
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -22,6 +25,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 func _ready() -> void:
 	floor_snap_length = step_height + 0.05
+	collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE
 	_cam_y = cam.position.y
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -109,9 +113,18 @@ func update_aim() -> void:
 	var id := -1
 	if hit:
 		aim_point = hit["position"]
+	var pile: DebrisPile = null
+	var item := -1
 	if hit and BrickField.by_body.has(hit["rid"]):
 		f = BrickField.by_body[hit["rid"]]
 		id = f.block_at_shape(hit["shape"])
+	elif hit and DebrisPile.by_body.has(hit["rid"]):
+		pile = DebrisPile.by_body[hit["rid"]]
+		item = pile.item_at_shape(hit["shape"])
+	if pile != aim_pile or item != aim_item:
+		aim_pile = pile
+		aim_item = item
+		debris_aim_changed.emit(pile, item)
 	if f != aim_field or id != aim_id:
 		aim_field = f
 		aim_id = id

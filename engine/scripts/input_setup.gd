@@ -17,6 +17,7 @@ func _enter_tree() -> void:
 	_key("jump", KEY_SPACE); _button("jump", JOY_BUTTON_A)
 	_mouse("interact", MOUSE_BUTTON_LEFT); _axis("interact", JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_key("debug_double_jump", KEY_F4)
+	_key("collapse_mode", KEY_C); _button("collapse_mode", JOY_BUTTON_RIGHT_SHOULDER)
 	_key("deposit", KEY_G); _button("deposit", JOY_BUTTON_Y)  # 임시 내려놓기 (4c 전까지)
 	_key("toggle_debug", KEY_F3); _button("toggle_debug", JOY_BUTTON_BACK)
 	_key("undo", KEY_Z, true); _button("undo", JOY_BUTTON_LEFT_SHOULDER)

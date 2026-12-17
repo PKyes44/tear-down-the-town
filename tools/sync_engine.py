@@ -5,6 +5,7 @@
 - export/bricks/bricks.glb            -> engine/assets/bricks/bricks.glb
 - export/plots/plot_<n>/*.json        -> engine/data/plots/plot_<n>/
 - export/town/*.json                  -> engine/data/town/
+- design/balance.json -> engine/data/balance.json
 - blender/lib/palette.py BRICK_COLORS -> engine/data/palette.json (팔레트 원본은 palette.py 하나)
 """
 import json
@@ -32,6 +33,7 @@ def main() -> None:
             copy(f, ENG / "data/plots" / plot_dir.name / f.name)
     for f in sorted((ROOT / "export/town").glob("*.json")):
         copy(f, ENG / "data/town" / f.name)
+    copy(ROOT / "design/balance.json", ENG / "data/balance.json")
     pal = ENG / "data/palette.json"
     pal.write_text(json.dumps(BRICK_COLORS, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"  palette.py -> {pal.relative_to(ROOT)}")
