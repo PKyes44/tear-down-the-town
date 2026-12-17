@@ -40,11 +40,12 @@ func _run() -> void:
 		lo = lo.min(b.position)
 		hi = hi.max(b.end)
 	var mid := (lo + hi) * 0.5
-	for dx in [0.0, 0.8, -0.8, 1.6, -1.6]:
-		p.global_position = Vector3(mid.x + dx, 0.02, hi.z + 1.2)
+	# 처마 쪽 긴 벽 (+x) 에 기댄다
+	for dz in [0.0, 0.8, -0.8, 1.6, -1.6]:
+		p.global_position = Vector3(hi.x + 1.2, 0.02, mid.z + dz)
 		for i in 3:
 			await physics_frame
-		face(p, Vector3(mid.x + dx, 1.0, hi.z - 0.1))
+		face(p, Vector3(hi.x - 0.1, 1.0, mid.z + dz))
 		var r: String = d.toggle_ladder()
 		if r == "wall":
 			break
@@ -52,18 +53,35 @@ func _run() -> void:
 			d.toggle_ladder()
 	var lad: Ladder = d.ladder
 	p.set_physics_process(false)
-	p.global_position = lad.climb_point() + lad.global_basis.z * 2.2
-	face(p, lad.global_position + Vector3.UP * 1.6)
+	p.global_position = lad.climb_point() + lad.global_basis.z * 3.0 + lad.global_basis.x * 1.2
+	face(p, lad.global_position + Vector3.UP * 2.0)
 	await snap(out, "ladder_1_placed")
 	p.set_physics_process(true)
 	p.global_position = lad.climb_point()
 	for i in 4:
 		await physics_frame
 	Input.action_press("move_forward")
-	for i in 150:
+	var g := 0
+	while p.global_position.y < lad.top_y() - 0.05 and g < 400:
+		await physics_frame
+		g += 1
+	Input.action_release("move_forward")
+	p.set_physics_process(false)
+	face(p, p.cam.global_position - lad.global_basis.z * 3.0 + Vector3.UP * 0.3)
+	await snap(out, "ladder_2_top")
+	p.set_physics_process(true)
+	Input.action_press("move_forward")
+	g = 0
+	while p.ladder != null and g < 200:
+		await physics_frame
+		g += 1
+	for i in 25:
 		await physics_frame
 	Input.action_release("move_forward")
-	face(p, Vector3(p.global_position.x, 5.0, mid.z))
-	p.update_aim()
-	await snap(out, "ladder_2_top")
+	for i in 20:
+		await physics_frame
+	p.set_physics_process(false)
+	face(p, p.cam.global_position - lad.global_basis.z * 3.0 + Vector3.DOWN * 0.6)
+	print("mounted feet y=", p.global_position.y, " wall_top=", lad.wall_top)
+	await snap(out, "ladder_3_mounted")
 	quit()

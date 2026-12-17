@@ -16,7 +16,7 @@
 | 통제 붕괴 모드 켜기/끄기 (스킬 해금 후. 켜면 조준만 해도 미리보기, 길게 눌러 무너뜨림) | C | RB |
 | 통제 붕괴 스킬 켜기/끄기 (시험용) | F5 | - |
 | 든 블록 던지기 (맨 위 1개) | 우클릭 | LT |
-| 사다리 놓기/회수 (조준한 벽에 기대거나 바닥에 세움). 사다리 앞에서 W/S 로 오르내림, 점프로 내림 | Q | X |
+| 사다리 놓기/회수 (조준한 벽에 기대거나 바닥에 세움). 사다리 앞에서 W/S 로 오르내림, 벽에 기대면 벽 꼭대기까지 늘어나고 맨 위에서 W 를 계속 누르면 벽·지붕 위로 올라탐, 점프로 내림 | Q | X |
 | 블록 1단 오르기 | 그냥 걸어가면 자동 | |
 | 블록 뽑기 (누르고 있으면 연속) | 왼쪽 클릭 | RT |
 | 되돌리기 (최근 10개) | Ctrl+Z | LB |
@@ -33,7 +33,7 @@ godot --headless --path engine --import
 godot --headless --path engine --script res://tests/test_4a.gd        # 블록 수, 회전·위치, 콜리전↔id, 조준, 오르기
 godot --headless --path engine --script res://tests/test_structure.gd # 구조 판정 = Python structure.py
 godot --headless --path engine --script res://tests/test_4b.gd        # 뽑기·잠김·힌트·되돌리기·끝까지 해체
-godot --headless --path engine --script res://tests/test_ladder.gd    # 사다리 놓기·오르기·지붕 손 닿기·벽 없어지면 눕기
+godot --headless --path engine --script res://tests/test_ladder.gd    # 사다리 놓기·늘어남·오르기·올라타기·지붕 손 닿기·벽 없어지면 눕기
 godot --headless --path engine --script res://tests/test_collapse.gd  # 통제 붕괴·떨어진 블록 줍기·지붕 내리기
 godot --path engine --script res://tests/shot.gd -- <폴더>          # 스크린샷 3장
 ```

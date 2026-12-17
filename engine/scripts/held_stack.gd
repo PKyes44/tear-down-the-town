@@ -9,7 +9,6 @@ const GLOVE := Color(0.78, 0.62, 0.40)
 const CUFF := Color(0.45, 0.36, 0.26)
 
 var _blocks := Node3D.new()
-var _mats := {}
 
 
 func _ready() -> void:
@@ -60,27 +59,15 @@ func _part(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3, n: String) -> 
 	add_child(mi)
 
 
-func _mat(color: String) -> StandardMaterial3D:
-	if not _mats.has(color):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Bricks.palette_color(color).lerp(Color(0.5, 0.48, 0.45), 0.2)
-		m.roughness = 1.0
-		_mats[color] = m
-	return _mats[color]
-
-
 func set_blocks(carried: Array) -> void:
 	for c in _blocks.get_children():
 		c.free()
 	var start := maxi(0, carried.size() - SHOW_MAX)
 	for i in range(start, carried.size()):
 		var b: Dictionary = carried[i]
-		var mi := MeshInstance3D.new()
-		mi.mesh = BrickMeshes.get_mesh(b["type"])
-		mi.material_override = _mat(b["color"])
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mi := BrickVisual.make(b, false)  # 건물에 있을 때와 같은 색·무늬
 		var k := i - start
-		var c: Vector3 = mi.mesh.get_aabb().get_center() if mi.mesh else Vector3.ZERO
+		var c: Vector3 = mi.multimesh.mesh.get_aabb().get_center()
 		# 긴 변이 화면 가로로 가게 손바닥 위에 눕혀 쌓는다. 층마다 살짝 어긋나게
 		var bs := Basis(Vector3.UP, deg_to_rad(90.0 + (4.0 if k % 2 == 1 else -3.0)))
 		mi.transform = Transform3D(bs, Vector3(0.0, k * Bricks.GL, 0.0) - bs * Vector3(c.x, 0.0, c.z))

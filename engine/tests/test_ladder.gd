@@ -1,7 +1,8 @@
 extends SceneTree
 ## 사다리 검증 (헤드리스):  godot --headless --path engine --script res://tests/test_ladder.gd
 ## 1. 벽을 보고 놓으면 벽 앞에 기대 선다, 다시 누르면 회수
-## 2. W 로 오르면 맨 위 가로대 (발 2.1 m) 에서 멈춘다, 점프로 내린다
+## 2. 벽에 기대면 벽 꼭대기까지 늘어난다. 오르다 손을 떼면 매달리고, 맨 위에서 W 를 계속 누르면 벽 위로 올라탄다.
+##    점프로 내린다
 ## 3. 부지 1 지붕 블록(층 19 이상)은 모두, 어딘가 바닥에 세운 사다리 맨 위에서 손(3 m)이 닿는다
 ## 4. 기댄 벽 블록을 모두 빼면 사다리가 바닥에 눕는다
 
@@ -45,14 +46,14 @@ func _run() -> void:
 		hi = hi.max(b.end)
 	var mid := (lo + hi) * 0.5
 
-	# 1. 긴 벽 앞 (+z 쪽) 에 서서 벽을 본다. 창이 없는 칸을 찾는다
+	# 1. 긴 벽 앞 (+x 쪽, 처마 높이) 에 서서 벽을 본다. 창이 없는 칸을 찾는다
 	var placed := ""
-	for dx in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]:
+	for dz in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]:
 		p.velocity = Vector3.ZERO
-		p.global_position = Vector3(mid.x + dx, 0.02, hi.z + 1.2)
+		p.global_position = Vector3(hi.x + 1.2, 0.02, mid.z + dz)
 		for i in 4:
 			await physics_frame
-		face(p, Vector3(mid.x + dx, 1.0, hi.z - 0.1))
+		face(p, Vector3(hi.x - 0.1, 1.0, mid.z + dz))
 		placed = d.toggle_ladder()
 		if placed == "wall":
 			break
@@ -60,30 +61,50 @@ func _run() -> void:
 			d.toggle_ladder()
 	var bk := -lad.global_basis.z
 	var front_free := not f.point_in_structure(lad.global_position + bk * 0.05 + Vector3.UP * 1.0)
-	var wall_behind := f.point_in_structure(lad.global_position + bk * (Ladder.WALL_GAP + 0.05) + Vector3.UP * 1.0)
-	check(placed == "wall" and lad.placed and front_free and wall_behind and lad.global_position.y < 0.3,
+	var wall_behind := f.point_in_structure(lad.global_position + bk * (Ladder.WALL_GAP + 0.05) + Vector3.UP * 0.6)
+	check(placed == "wall" and lad.placed and front_free and wall_behind and lad.global_position.y < 0.5,
 		"벽에 기대 세움: %s, 사다리 자리 비어 있음 %s, 0.2 m 뒤 벽 %s, 바닥 높이 %.2f" % [placed, front_free, wall_behind, lad.global_position.y])
 	check(lad.wall_present(), "기댄 벽 인식")
 
 	# 2. 오르기
+	var expect_h := clampf(lad.wall_top - lad.global_position.y + Ladder.RAIL_ABOVE, Ladder.HEIGHT, Ladder.MAX_HEIGHT)
+	check(absf(lad.height - expect_h) < 0.01 and lad.wall_top > 2.4,
+		"벽 꼭대기까지 늘어남: 벽 꼭대기 %.2f m, 사다리 %.2f m, 맨 위 발 %.2f m" % [lad.wall_top, lad.height, lad.top_stand])
 	p.global_position = lad.climb_point() + Vector3(0, 0.02, 0)
 	for i in 6:
 		await physics_frame
 	check(p.ladder == lad, "사다리 앞 영역에 들어가면 붙는다")
 	Input.action_press("move_forward")
-	for i in 150:
+	for i in 60:
 		await physics_frame
 	Input.action_release("move_forward")
-	for i in 20:
+	var y_mid := p.global_position.y
+	for i in 30:
 		await physics_frame
-	var feet := p.global_position.y - lad.global_position.y
-	check(absf(feet - Ladder.TOP_STAND) < 0.05, "W 로 오르기: 발 높이 %.2f m (맨 위 %.1f m), 손을 떼도 매달림" % [feet, Ladder.TOP_STAND])
+	check(y_mid > 1.0 and absf(p.global_position.y - y_mid) < 0.02 and p.ladder == lad, "오르다 손을 떼면 매달림: 발 %.2f m" % p.global_position.y)
+	Input.action_press("move_forward")
+	var g := 0
+	while p.ladder != null and g < 600:
+		await physics_frame
+		g += 1
+	for i in 60:
+		await physics_frame
+	Input.action_release("move_forward")
+	for i in 30:
+		await physics_frame
+	var on_top := p.global_position.y >= lad.wall_top - 0.3 and p.is_on_floor()
+	check(on_top, "맨 위에서 W 계속: 벽 위로 올라탐, 발 %.2f m (벽 꼭대기 %.2f m), 바닥 위 %s" % [p.global_position.y, lad.wall_top, p.is_on_floor()])
+
+	# 점프로 내리기: 다시 사다리 중간에 붙어서 점프
+	p.global_position = lad.climb_point() + Vector3(0, 1.2, 0)
+	for i in 6:
+		await physics_frame
 	Input.action_press("jump")
 	await physics_frame
 	Input.action_release("jump")
 	for i in 120:
 		await physics_frame
-	check(p.global_position.y < 0.3 and p.ladder == null, "점프로 뛰어내림: 발 높이 %.2f (바닥 또는 블록 1단 위)" % p.global_position.y)
+	check(p.global_position.y < 1.0 and p.ladder == null and p.is_on_floor(), "점프로 뛰어내림: 발 높이 %.2f (바닥 또는 바닥 블록 위)" % p.global_position.y)
 
 	# 회수 후 다시 놓기
 	check(d.toggle_ladder() == "picked" and not lad.placed, "다시 누르면 회수")
@@ -121,12 +142,11 @@ func _run() -> void:
 	check(unreachable == 0, "지붕 %d블록 모두 사다리 위에서 닿음 (가장 먼 블록 %.2f m, 손 3 m)" % [roof.size(), worst])
 
 	# 4. 기댄 벽을 모두 빼면 눕는다 (사다리 뒤 칸의 블록을 구조 판정 없이 강제로 뺌)
-	p.global_position = Vector3(mid.x, 0.02, hi.z + 1.2)
-	for i in 4:
-		await physics_frame
 	placed = ""
 	for dx in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]:
 		p.global_position = Vector3(mid.x + dx, 0.02, hi.z + 1.2)
+		for i in 3:
+			await physics_frame
 		face(p, Vector3(mid.x + dx, 1.0, hi.z - 0.1))
 		placed = d.toggle_ladder()
 		if placed == "wall":
@@ -139,7 +159,7 @@ func _run() -> void:
 	while lad.wall_present() and guard > 0:
 		guard -= 1
 		var y := 0.1
-		while y < Ladder.HEIGHT:
+		while y < lad.height:
 			var pt := lad.global_position + back * (Ladder.WALL_GAP + 0.1) + Vector3.UP * y
 			var l := f.global_transform.affine_inverse() * pt
 			var cell := Vector3i(int(floor(l.x / Bricks.GX)), int(floor(-l.z / Bricks.GX)), int(floor(l.y / Bricks.GL)))

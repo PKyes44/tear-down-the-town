@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 signal aim_changed(field: BrickField, block_id: int)
 signal debris_aim_changed(pile: DebrisPile, item_id: int)
+signal mounted(ladder: Ladder)
 
 @export var walk_speed := 4.0        ## m/s
 @export var jump_speed := 3.2
@@ -56,6 +57,9 @@ func _physics_process(dt: float) -> void:
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	_ladder_cooldown = maxf(0.0, _ladder_cooldown - dt)
+	if _mounting:
+		update_aim()
+		return
 	if ladder != null and _ladder_cooldown <= 0.0 and not ladder.lying and _climb(input, dt):
 		return
 	var dir := transform.basis * Vector3(input.x, 0.0, input.y)
@@ -94,8 +98,48 @@ func _climb(input: Vector2, dt: float) -> bool:
 		velocity = ladder.global_basis.z * 2.0 + Vector3.UP * 1.0
 		ladder = null
 		return false
+	if up > 0.0 and ladder.against_wall and global_position.y >= ladder.top_y() - 0.02 and try_mount():
+		return true
 	climb_step(up, dt)
 	return true
+
+
+var _mounting := false
+
+
+func try_mount() -> bool:
+	## 사다리 맨 위에서 앞(벽 쪽)으로 올라탄다: 벽 너머 0.2~0.8 m 지점의 윗면을 찾아 몸이 들어가면 그쪽으로 옮긴다
+	if _mounting:
+		return true
+	var back := -ladder.global_basis.z
+	var space := get_world_3d().direct_space_state
+	for d: float in [0.3, 0.5, 0.7, 0.9]:
+		var p := ladder.global_position + back * (Ladder.WALL_GAP + d)
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, ladder.top_y() + 1.8, p.z), Vector3(p.x, ladder.top_y() - 0.6, p.z))
+		q.collision_mask = BrickField.LAYER_STRUCTURE | BrickField.LAYER_GROUND
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var target := Vector3(p.x, (hit["position"] as Vector3).y + 0.02, p.z)
+		var xf := Transform3D(global_basis, target)
+		if test_move(xf, Vector3.UP * 0.05):
+			continue  # 몸이 들어가지 않음 (지붕 경사 밑 등)
+		_mounting = true
+		var l := ladder
+		ladder = null
+		_ladder_cooldown = 0.8
+		var tw := create_tween()
+		tw.tween_property(self, "global_position", global_position + Vector3.UP * (target.y - global_position.y + 0.05), 0.2)
+		tw.tween_property(self, "global_position", target, 0.25)
+		tw.tween_callback(_end_mount)
+		mounted.emit(l)
+		return true
+	return false
+
+
+func _end_mount() -> void:
+	_mounting = false
+	velocity = Vector3.ZERO
 
 
 func climb_step(up: float, dt: float) -> void:

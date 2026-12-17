@@ -206,6 +206,7 @@ func try_pull(f: BrickField, id: int) -> String:
 		full.emit()
 		return "full"
 	var b := s.remove_block(id)
+	b["_vis"] = f.visual_data(id)  # 든 블록도 건물에 있을 때와 같은 색·무늬
 	f.hide_block(id)
 	carried.append(b)
 	_push_undo({"op": "pull", "field": f, "block": b})
@@ -231,12 +232,7 @@ func _feedback_locked(f: BrickField, id: int, first: Array, sound: String) -> vo
 func _fly_to_hand(f: BrickField, id: int, b: Dictionary) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = BrickMeshes.get_mesh(b["type"])
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Bricks.palette_color(b["color"])
-	m.roughness = 0.9
-	mi.material_override = m
+	var mi := BrickVisual.make(b, false)
 	get_parent().add_child(mi)
 	mi.global_transform = f.global_transform * f.instance_transform_of(id)
 	var target: Transform3D = held.top_global()
@@ -354,8 +350,7 @@ func throw_block() -> String:
 	rb.linear_velocity = fwd * THROW_SPEED + Vector3.UP * 1.5
 	rb.angular_velocity = Vector3(rng.randf_range(-3, 3), rng.randf_range(-1, 1), rng.randf_range(-3, 3))
 	_thrown.append({"rb": rb, "block": b, "mesh_local": e[2], "t": 0.0})
-	sfx.play("pop")
-	changed.emit()
+	changed.emit()  # 던질 때·떨어질 때 소리 없음 (2026-12-17 사용자 결정)
 	return "thrown"
 
 
@@ -373,7 +368,6 @@ func _update_thrown(dt: float) -> void:
 		rb.queue_free()
 		var item := debris.add(e["block"], xf)
 		_push_undo({"op": "throw", "item": item, "block": e["block"]})
-		sfx.play("thud")
 	if not done.is_empty():
 		player.update_aim()
 		refresh_aim()
@@ -488,8 +482,10 @@ func execute_collapse(f: BrickField, ids: Array) -> bool:
 		f.hide_block(id)
 		var b: Dictionary = b0.duplicate(true)
 		b["from_collapse"] = true
+		b["_vis"] = f.visual_data(id)
 		if k < n_damage and b.get("condition", "ok") in ["ok", "dirty"]:
 			b["condition"] = "cracked"
+			BrickVisual.set_crack(b, true)
 		k += 1
 		bodies.append(_spawn_falling(b, xf, box, c0, rng))
 	_falling = {"bodies": bodies, "t": 0.0, "field": f, "originals": originals, "items": [],
@@ -513,13 +509,7 @@ func _spawn_falling(b: Dictionary, xf: Transform3D, box: AABB, c0: Vector3, rng:
 	shape.size = local_size - Vector3.ONE * 0.004
 	cs.shape = shape
 	rb.add_child(cs)
-	var mi := MeshInstance3D.new()
-	mi.mesh = BrickMeshes.get_mesh(b["type"])
-	var m := StandardMaterial3D.new()
-	# 폐허 색에 가깝게 (바랜 색). 1~2초만 보이므로 단순 재질
-	m.albedo_color = Bricks.palette_color(b["color"]).lerp(Color(0.45, 0.43, 0.38), 0.4) * 0.8
-	m.roughness = 1.0
-	mi.material_override = m
+	var mi := BrickVisual.make(b)  # 건물·더미와 같은 색·무늬
 	rb.add_child(mi)
 	get_parent().add_child(rb)
 	rb.global_transform = Transform3D(xf.basis, box.get_center())

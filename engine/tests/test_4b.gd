@@ -29,11 +29,14 @@ func _run() -> void:
 		if d.state_of(f, id) == "free" and s.layer(id) > 3:
 			free_id = id
 			break
+	var vis_field: Array = f.visual_data(free_id)
 	var t0 := Time.get_ticks_usec()
 	var r: String = d.try_pull(f, free_id)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	check(r == "pulled" and f.is_hidden(free_id) and not s.blocks.has(free_id) and d.carried.size() == 1,
 		"뽑기: #%d → %s, 숨김=%s, 들고 있는 수 %d (%.1f ms)" % [free_id, r, f.is_hidden(free_id), d.carried.size(), ms])
+	check(d.carried.size() == 1 and BrickVisual.vis_of(d.carried[0]) == vis_field,
+		"색 일치: 건물에 있을 때 셰이더 입력 = 손에 든 블록 셰이더 입력")
 	d.undo()
 	check(not f.is_hidden(free_id) and s.blocks.has(free_id) and d.carried.is_empty(), "되돌리기: #%d 복원" % free_id)
 
@@ -70,7 +73,7 @@ func _run() -> void:
 	var shown: Array = main.overlay.ids_in("hint")
 	shown.sort()
 	h.sort()
-	check(r == "risky" and s.blocks.has(risky_id) and shown == h, "위험: #%d → %s, 노랑 힌트 %d개 = 먼저 뺄 블록 %d개" % [risky_id, r, shown.size(), h.size()])
+	check(r == "risky" and s.blocks.has(risky_id) and shown == h, "위험: #%d → %s, 하늘색 힌트 %d개 = 먼저 뺄 블록 %d개" % [risky_id, r, shown.size(), h.size()])
 	# 힌트 블록을 위에서부터 빼 가면 결국 위험이 풀린다
 	var n_hint_pulls := 0
 	var guard0 := 200
@@ -137,6 +140,7 @@ func _run() -> void:
 				break
 	var n_before: int = d.carried.size()
 	var top_b: Dictionary = d.carried.back()
+	var top_vis: Array = BrickVisual.vis_of(top_b).duplicate()
 	var tr: String = d.throw_block()
 	var g3 := 0
 	while d.is_throwing() and g3 < 400:
@@ -149,6 +153,8 @@ func _run() -> void:
 	var ly := pile.item_global_aabb(landed).position.y if landed >= 0 else -1.0
 	check(tr == "thrown" and d.carried.size() == n_before - 1 and landed >= 0,
 		"던지기: %s, 손 %d → %d, 떨어진 블록 #%d (바닥 높이 %.2f m, %d 프레임)" % [tr, n_before, d.carried.size(), landed, ly, g3])
+	check(landed >= 0 and top_b.has("_vis") and BrickVisual.vis_of(pile.items[landed]["block"]) == top_vis,
+		"색 일치: 손에 들었던 셰이더 입력 = 떨어진 블록 셰이더 입력")
 	d.undo()
 	check(d.carried.size() == n_before and not pile.items.has(landed), "던지기 되돌리기: 손 %d" % d.carried.size())
 

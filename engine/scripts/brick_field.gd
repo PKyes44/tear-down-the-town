@@ -27,6 +27,7 @@ var _shape_block: Array[int] = []   ## 셰이프 번호 -> 블록 id
 var _box_shapes := {}     ## half extents -> shape RID
 var _shape_of := {}       ## 블록 id -> 셰이프 번호
 var _hidden := {}         ## 뽑혀서 숨긴 블록 id -> true
+var _vis := {}            ## id -> [instance color (a = seed), custom (더러움, 금, 이끼, 진흙)]
 var structure: BrickStructure   ## 구조 판정 (뽑기·위험·지지대)
 static var material: ShaderMaterial
 
@@ -37,6 +38,7 @@ static func shared_material() -> ShaderMaterial:
 		material.shader = BRICK_SHADER
 		material.set_shader_parameter("dirt_color", Bricks.DIRT_SRGB)
 		material.set_shader_parameter("moss_color", Bricks.MOSS_SRGB)
+		material.set_shader_parameter("ruin_desat", Bricks.RUIN_DESAT)
 	return material
 
 
@@ -64,8 +66,12 @@ func build(id: String, list: Array, aged: bool) -> void:
 			var xf := Bricks.instance_transform(type, pos, int(b["rot"]))
 			mm.set_instance_transform(i, xf)
 			_xf[int(b["id"])] = xf
-			mm.set_instance_color(i, Bricks.palette_color(b["color"]))
-			mm.set_instance_custom_data(i, _aging(b, pos, max_layer, aged))
+			var col := Bricks.palette_color(b["color"])
+			col.a = Bricks.seed_of(id, int(b["id"]))
+			var cus := _aging(b, pos, max_layer, aged)
+			mm.set_instance_color(i, col)
+			mm.set_instance_custom_data(i, cus)
+			_vis[int(b["id"])] = [col, cus]
 			_slot[int(b["id"])] = [type, i]
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "mm_" + type
@@ -89,7 +95,8 @@ func _aging(b: Dictionary, pos: Vector3i, max_layer: int, aged: bool) -> Color:
 	# 더러움 정도: 폐허는 ok 블록도 바탕 때가 있다 (dirty 1.0 / cracked 0.7 / ok 0.45)
 	var dirt: float = {"dirty": 1.0, "broken": 1.0, "cracked": 0.7}.get(cond, 0.45)
 	var crack := 1.0 if cond in ["cracked", "broken"] else 0.0
-	return Color(dirt, crack, Bricks.moss_amount(pos, max_layer), Bricks.RUIN_DESAT)
+	var bottom_y := global_position.y + pos.z * Bricks.GL
+	return Color(dirt, crack, Bricks.moss_amount(pos, max_layer), Bricks.mud_of(bottom_y))
 
 
 func _build_collision(list: Array) -> void:
@@ -173,6 +180,11 @@ func type_count(type: String) -> int:
 
 func instance_transform_of(id: int) -> Transform3D:
 	return _xf[id]
+
+
+func visual_data(id: int) -> Array:
+	## 블록이 건물에 있을 때의 [색, custom]. 들거나 떨어뜨린 블록도 이 값으로 그려 모양을 같게 한다
+	return (_vis[id] as Array).duplicate()
 
 
 func structure_center() -> Vector3:

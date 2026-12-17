@@ -21,7 +21,18 @@ const DIRT_SRGB := Color(0.36, 0.31, 0.25)
 const MOSS_SRGB := Color(0.30, 0.42, 0.18)
 const RUIN_DESAT := 0.45  ## 인게임 폐허 채도 낮춤 (2026-12-17 "더 폐허·오물" 요청으로 0.35→0.45)
 
+const MUD_HEIGHT := 0.9  ## 이 높이(m) 아래 블록에 진흙이 튄다 (원래 자리 기준)
+
 static var _palette := {}
+
+
+static func seed_of(field_key: String, id: int) -> float:
+	## 블록 고유 seed (0..1): 셰이더 무늬·명도. 들거나 옮겨도 같은 값이라 모양이 그대로다
+	return float(abs(hash(field_key + ":" + str(id))) % 4096) / 4096.0
+
+
+static func mud_of(bottom_y: float) -> float:
+	return 1.0 - smoothstep(0.0, MUD_HEIGHT, bottom_y)
 
 
 static func palette_color(name: String) -> Color:

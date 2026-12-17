@@ -92,10 +92,9 @@ func _rebuild() -> void:
 			var e: Dictionary = items[ids[i]]
 			var b: Dictionary = e["block"]
 			mm.set_instance_transform(i, inv * (e["xf"] as Transform3D))
-			mm.set_instance_color(i, Bricks.palette_color(b["color"]))
-			var cond: String = b.get("condition", "ok")
-			var dirt: float = {"dirty": 1.0, "broken": 1.0, "cracked": 0.7}.get(cond, 0.45)
-			mm.set_instance_custom_data(i, Color(dirt, 1.0 if cond in ["cracked", "broken"] else 0.0, 0.0, Bricks.RUIN_DESAT))
+			var v := BrickVisual.vis_of(b)  # 건물에 있을 때와 같은 색·무늬
+			mm.set_instance_color(i, v[0])
+			mm.set_instance_custom_data(i, v[1])
 	# 충돌
 	PhysicsServer3D.body_clear_shapes(_body)
 	_shape_item.clear()
