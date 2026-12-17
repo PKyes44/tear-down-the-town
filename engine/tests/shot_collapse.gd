@@ -37,6 +37,7 @@ func _run() -> void:
 	main.player.set_physics_process(false)
 	await process_frame
 	var d: Node = main.dismantle
+	root.get_node("Skills").collapse = true  # 스킬 해금 상태로 시험
 	var f: BrickField = main.fields["plot_1"]
 	var s := f.structure
 	# 지붕을 가장 많이 내리는 층 18 블록

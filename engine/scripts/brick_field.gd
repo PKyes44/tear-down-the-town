@@ -10,10 +10,11 @@ const BRICK_SHADER := preload("res://shaders/brick.gdshader")
 ## 바디 RID → BrickField (조준 레이캐스트 결과를 필드로 되돌릴 때 쓴다)
 static var by_body := {}
 ## 충돌 레이어: 1 = 바닥·떨어진 블록 더미, 2 = 건물(구조), 3 = 떨어지는 중인 블록.
-## 무너지는 블록은 건물과 부딪히지 않고 바닥까지 떨어진다 (사용자 결정 2026-12-17).
+## 무너지는 블록은 건물과 부딪히며 떨어지고, 벽 위에 걸리면 바깥으로 밀려 바닥까지 간다.
 const LAYER_GROUND := 1
 const LAYER_STRUCTURE := 2
 const LAYER_FALLING := 4
+const LAYER_PLAYER := 8
 
 var field_id := ""
 var blocks := {}          ## id -> Dictionary (old.json 항목 그대로)
@@ -200,6 +201,12 @@ func overlaps_structure(global_box: AABB) -> bool:
 				if structure.occ.has(Vector3i(x, y, L)):
 					return true
 	return false
+
+
+func point_in_structure(global_point: Vector3) -> bool:
+	var l := global_transform.affine_inverse() * global_point
+	var c := Vector3i(int(floor(l.x / Bricks.GX)), int(floor(-l.z / Bricks.GX)), int(floor(l.y / Bricks.GL)))
+	return c.z >= 0 and structure.occ.has(c)
 
 
 func _exit_tree() -> void:

@@ -62,6 +62,19 @@ func _best_roof_target(d: Node, f: BrickField) -> int:
 	return best
 
 
+func _embedded(f: BrickField, pile: DebrisPile, item: int) -> bool:
+	## 떨어진 블록이 남은 건물 안에 박혔는가: 블록 상자를 2 cm 줄인 꼭짓점·중심이 건물 칸 안에 있는지
+	var e: Dictionary = pile.items[item]
+	var box := BrickMeshes.get_mesh(e["block"]["type"]).get_aabb().grow(-0.02)
+	var xf: Transform3D = e["xf"]
+	if f.point_in_structure(xf * box.get_center()):
+		return true
+	for i in 8:
+		if f.point_in_structure(xf * box.get_endpoint(i)):
+			return true
+	return false
+
+
 func _roof_left(s: BrickStructure) -> int:
 	var n := 0
 	for id in s.blocks:
@@ -76,6 +89,7 @@ func _run() -> void:
 	main.player.set_physics_process(false)
 	await physics_frame
 	var d: Node = main.dismantle
+	root.get_node("Skills").collapse = true  # 스킬 해금 상태로 시험
 	var f: BrickField = main.fields["plot_1"]
 	var s := f.structure
 	var pile: DebrisPile = main.debris
@@ -116,11 +130,11 @@ func _run() -> void:
 	for item in pile.items:
 		var box := pile.item_global_aabb(item)
 		max_y = maxf(max_y, box.position.y)
-		if f.overlaps_structure(box):
+		if _embedded(f, pile, item):
 			inside += 1
 	check(ok and s.blocks.size() == before - n and pile.items.size() == n and s.is_stable(),
 		"붕괴 실행: 구조 %d → %d, 더미 %d개, 구조 안정 %s" % [before, s.blocks.size(), pile.items.size(), s.is_stable()])
-	check(max_y < 1.2 and inside == 0, "바닥까지 떨어짐: 더미 바닥 최고 %.2f m (원래 꼭대기 %.2f m), 건물과 겹침 %d개" % [max_y, top_y, inside])
+	check(max_y < 0.6 and inside == 0, "바닥까지 떨어짐: 더미 바닥 최고 %.2f m (원래 꼭대기 %.2f m), 건물과 겹침 %d개" % [max_y, top_y, inside])
 	var cracked := 0
 	for item in pile.items:
 		if pile.items[item]["block"].get("condition") == "cracked":
@@ -153,12 +167,12 @@ func _run() -> void:
 	var high := 0
 	for item in pile.items:
 		var box := pile.item_global_aabb(item)
-		if f.overlaps_structure(box):
+		if _embedded(f, pile, item):
 			inside2 += 1
-		if box.position.y > 1.2:
+		if box.position.y > 0.6:
 			high += 1
 	check(_roof_left(s) == 0 and s.is_stable() and inside2 == 0 and high == 0,
-		"지붕 내리기: %d번 붕괴, 남은 지붕 %d, 더미 %d개 (건물과 겹침 %d, 1.2 m 위 %d), %d ms" % [rounds, _roof_left(s), pile.items.size(), inside2, high, Time.get_ticks_msec() - t0])
+		"지붕 내리기: %d번 붕괴, 남은 지붕 %d, 더미 %d개 (건물과 겹침 %d, 0.6 m 위 %d), %d ms" % [rounds, _roof_left(s), pile.items.size(), inside2, high, Time.get_ticks_msec() - t0])
 
 	d.set_collapse_mode(false)
 	check(is_equal_approx(main.player.reach, 3.0), "붕괴 모드 끔: 손 닿는 거리 3 m")

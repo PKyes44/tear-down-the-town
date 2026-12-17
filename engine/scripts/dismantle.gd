@@ -1,18 +1,18 @@
 extends Node
 ## 해체 규칙 (CLAUDE.md 2장, MVP 4b).
 ## - 조준 상태 (2026-12-17 사용자 결정):
-##   흰 = 그냥 뽑힘
-##   노랑 = 주의: 위에 얹힌 블록이 있지만 빼도 떨어지지 않는다 (얹힌 블록도 노랑). 뽑힌다 (규칙 B)
+##   흰 = 그냥 뽑힘 (위에 블록이 얹혀 있어도 떨어지지 않으면 흰, 규칙 B)
 ##   빨강 = 빼면 추락: 무너질 블록이 빨강으로 흔들린다. 잠김
 ## - 뽑기: interact. 누르고 있으면 뽑기 가능한 블록을 PULL_REPEAT 초마다 연속으로 뽑는다
 ## - 잠김 피드백: 흔들림 + 소리 + 먼저 뺄 블록(하늘색) 표시
 ## - 들기 한도: carry_max 개. 가득 차면 뽑기가 막힌다 (손 흔들림 + 소리)
 ## - 내려놓기(임시): deposit 키로 든 블록을 창고로 보낸다. 4c 에서 바구니·창고 동선으로 바꾼다
 ## - 되돌리기: undo 키, 최근 UNDO_MAX 개 뽑기
-## - 통제 붕괴 (2026-12-17 MVP): collapse_mode 키로 모드를 켜면 조준만 해도 덩어리(빨강 흔들림)와
-##   예상 손상·추가 시간이 보인다. interact 를 t_collapse_hold 초 누르면 무너져 물리로 바닥에 떨어지고,
-##   멈추면 DebrisPile 로 넘어간다. 덩어리 = 조준한 층부터 위, 가로 반경 collapse_radius_m 안 + 그래서 뜨는 블록
+## - 통제 붕괴 (2026-12-17 MVP, 해체 갈래 스킬로 해금: Skills.collapse): collapse_mode 키로 모드를 켜면 조준만 해도 덩어리(빨강 흔들림)와
+##   예상 손상이 보인다. interact 를 t_collapse_hold 초 누르면 무너져 물리로 떨어지고 (벽에 걸리면
+##   바깥으로 밀어 바닥까지), 멈추면 DebrisPile 로 넘어간다. 덩어리 = 조준한 층부터 위, 가로 반경 collapse_radius_m 안 + 그래서 뜨는 블록
 ## - 떨어진 블록은 아무거나 바로 줍는다
+## - 던지기 (2026-12-17): throw 키로 든 블록 맨 위 1개를 조준 방향으로 던진다. 떨어진 블록으로 남아 다시 주울 수 있다. 손상 없음
 ## (지지대는 2026-12-17 게임에서 삭제)
 
 signal changed  ## 뽑은 개수가 바뀜 (HUD)
@@ -23,13 +23,12 @@ const UNDO_MAX := 10
 const CARRY_MAX := 4  ## 한 번에 들 수 있는 블록 수 (2026-12-17 사용자 결정 4개, balance.json carry_max, 스킬로 늘릴 여지)
 const BALANCE := "res://data/balance.json"
 const REACH_NORMAL := 3.0
+const HIGH_M := 0.6  ## 이보다 높이 멈춘 떨어진 블록은 바깥으로 밀어 떨어뜨린다
 const PULL_REPEAT := 0.12
 const HINT_TIME := 1.6
 const C_FREE := Color(1.0, 0.97, 0.85)
-const C_CAUTION := Color(1.0, 0.82, 0.15)
 const C_RISKY := Color(1.0, 0.30, 0.25)
 const O_RED := Color(1.0, 0.08, 0.04, 0.75)
-const O_YELLOW := Color(1.0, 0.82, 0.15, 0.55)
 const O_HINT := Color(0.35, 0.85, 1.0, 0.55)  ## 먼저 뺄 블록 (노랑·빨강과 겹치지 않게 하늘색)
 
 var player: CharacterBody3D
@@ -50,12 +49,13 @@ var aim_item := -1
 var collapse_mode := false
 var preview := {}                ## {"ids", "n", "cracked", "broken", "extra_s", "ok"}
 var hold := 0.0                  ## 붕괴 길게 누르기 진행 (0..1)
+var _thrown: Array = []          ## 날아가는 중: [{"rb", "block", "mesh_local", "t"}]
 var _falling := {}               ## 떨어지는 중: {"bodies": [[RigidBody3D, block, mesh_local]], "t": 초, "undo": {...}}
 var undo_stack: Array = []
 
 var aim_field: BrickField = null
 var aim_id := -1
-var aim_state := ""              ## "free" | "caution" | "risky" | ""
+var aim_state := ""              ## "free" | "risky" | "collapse" | "debris" | ""
 var _last_pull := -10.0
 var _hint_until := 0.0
 var _time := 0.0
@@ -93,13 +93,11 @@ func state_of(f: BrickField, id: int) -> String:
 	var s := f.structure
 	if s.is_risky(id):
 		return "risky"
-	if not s.blocks_above(id).is_empty():
-		return "caution"
 	return "free"
 
 
 func can_pull(state: String) -> bool:
-	return state == "free" or state == "caution"
+	return state == "free"
 
 
 func refresh_aim() -> void:
@@ -123,16 +121,13 @@ func refresh_aim() -> void:
 		return
 	_set_preview({})
 	aim_state = state_of(aim_field, aim_id)
-	highlight.set_color({"risky": C_RISKY, "caution": C_CAUTION}.get(aim_state, C_FREE))
+	highlight.set_color(C_RISKY if aim_state == "risky" else C_FREE)
 	highlight.show_block(aim_field, aim_id)
-	# 빨강: 빼면 추락할 블록이 흔들린다. 노랑: 위에 얹혔지만 떨어지지 않는 블록
+	# 빨강: 빼면 추락할 블록이 흔들린다 (노랑 주의 표시는 2026-12-17 삭제)
 	var e: Array = []
 	if aim_state == "risky":
 		for b in aim_field.structure.collapse_set(aim_id):
 			e.append({"field": aim_field, "id": b, "color": O_RED, "shake": 1.0})
-	elif aim_state == "caution":
-		for b in aim_field.structure.blocks_above(aim_id):
-			e.append({"field": aim_field, "id": b, "color": O_YELLOW, "shake": 0.0})
 	if e.is_empty():
 		overlay.clear_layer("predict")
 	else:
@@ -162,9 +157,12 @@ func _process(dt: float) -> void:
 	elif hold > 0.0:
 		hold = 0.0
 		collapse_changed.emit()
+	_update_thrown(dt)
 	if not _falling.is_empty():
 		_falling["t"] += dt
-		if _falling["t"] >= float(bal["collapse_settle_s"]):
+		var high := _nudge_high_blocks()
+		var t: float = _falling["t"]
+		if (t >= float(bal["collapse_settle_s"]) and high == 0) or t >= float(bal["collapse_settle_max_s"]):
 			_settle()
 
 
@@ -172,13 +170,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		return
 	if event.is_action_pressed("collapse_mode"):
-		set_collapse_mode(not collapse_mode)
+		if Skills.collapse or collapse_mode:
+			set_collapse_mode(not collapse_mode)
+		else:
+			sfx.play("lock")  # 스킬을 아직 안 배움
 	elif event.is_action_pressed("interact") and aim_state == "debris":
 		pick_debris(aim_pile, aim_item)
 	elif event.is_action_pressed("interact") and aim_state != "collapse" and aim_field != null and aim_id >= 0:
 		try_pull(aim_field, aim_id)
 	elif event.is_action_pressed("undo"):
 		undo()
+	elif event.is_action_pressed("throw"):
+		throw_block()
 	elif event.is_action_pressed("deposit"):
 		deposit()
 
@@ -277,6 +280,64 @@ func pick_debris(pile: DebrisPile, item: int) -> String:
 	return "picked"
 
 
+# ── 던지기 ─────────────────────────────────────────
+
+const THROW_SPEED := 6.0
+const THROW_SETTLE_MAX := 3.0
+
+
+func throw_block() -> String:
+	if carried.is_empty():
+		return "empty"
+	if _thrown.size() + (_falling.get("bodies", []) as Array).size() >= int(bal["collapse_max_bodies"]):
+		return "busy"
+	var b: Dictionary = carried.pop_back()
+	var cam: Camera3D = player.cam
+	var fwd := -cam.global_basis.z
+	var mesh := BrickMeshes.get_mesh(b["type"])
+	var size := mesh.get_aabb().size
+	# 블록 실제 크기로 눈앞 (손 쪽 오른쪽 아래)에서 출발. 긴 변이 진행 방향을 향한다
+	var basis := Basis(Vector3.UP, player.rotation.y)
+	var start := cam.global_position + fwd * (0.35 + size.z * 0.5) + cam.global_basis.x * 0.15 - Vector3.UP * 0.15
+	var xf := Transform3D(basis, start) * Transform3D(Basis(), -mesh.get_aabb().get_center())
+	var wsize := (basis * size).abs()
+	var box := AABB(start - wsize * 0.5, wsize)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var e := _spawn_falling(b, xf, box, start, rng)
+	var rb: RigidBody3D = e[0]
+	rb.linear_velocity = fwd * THROW_SPEED + Vector3.UP * 1.5
+	rb.angular_velocity = Vector3(rng.randf_range(-3, 3), rng.randf_range(-1, 1), rng.randf_range(-3, 3))
+	_thrown.append({"rb": rb, "block": b, "mesh_local": e[2], "t": 0.0})
+	sfx.play("pop")
+	changed.emit()
+	return "thrown"
+
+
+func _update_thrown(dt: float) -> void:
+	var done: Array = []
+	for e in _thrown:
+		e["t"] += dt
+		var rb: RigidBody3D = e["rb"]
+		if (e["t"] > 0.6 and rb.linear_velocity.length() < 0.05 and rb.angular_velocity.length() < 0.1) or e["t"] >= THROW_SETTLE_MAX:
+			done.append(e)
+	for e in done:
+		_thrown.erase(e)
+		var rb: RigidBody3D = e["rb"]
+		var xf: Transform3D = rb.global_transform * (e["mesh_local"] as Transform3D)
+		rb.queue_free()
+		var item := debris.add(e["block"], xf)
+		_push_undo({"op": "throw", "item": item, "block": e["block"]})
+		sfx.play("thud")
+	if not done.is_empty():
+		player.update_aim()
+		refresh_aim()
+
+
+func is_throwing() -> bool:
+	return not _thrown.is_empty()
+
+
 # ── 통제 붕괴 ─────────────────────────────────────────
 
 var _test_hold := false  ## 테스트에서 길게 누르기를 흉내 낸다
@@ -336,8 +397,8 @@ func _refresh_collapse_preview() -> void:
 		return
 	var ids := collapse_chunk(aim_field, aim_id)
 	var e: Array = []
-	for b in ids:
-		e.append({"field": aim_field, "id": b, "color": O_RED, "shake": 1.0})
+	for b in ids:  # 붕괴 모드: 깜빡임·흔들림 없는 고정 빨강 (2026-12-17 사용자 결정)
+		e.append({"field": aim_field, "id": b, "color": O_RED, "shake": 0.0, "pulse": 0.0})
 	highlight.set_color(C_RISKY)
 	highlight.show_block(aim_field, aim_id)
 	if e.is_empty():
@@ -386,7 +447,8 @@ func execute_collapse(f: BrickField, ids: Array) -> bool:
 			b["condition"] = "cracked"
 		k += 1
 		bodies.append(_spawn_falling(b, xf, box, c0, rng))
-	_falling = {"bodies": bodies, "t": 0.0, "field": f, "originals": originals}
+	_falling = {"bodies": bodies, "t": 0.0, "field": f, "originals": originals,
+		"center": f.global_transform * f.structure_center()}
 	sfx.play("thud")
 	overlay.clear_layer("predict")
 	player.update_aim()
@@ -398,7 +460,7 @@ func _spawn_falling(b: Dictionary, xf: Transform3D, box: AABB, c0: Vector3, rng:
 	var rb := RigidBody3D.new()
 	rb.mass = 0.3
 	rb.collision_layer = BrickField.LAYER_FALLING
-	rb.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_FALLING
+	rb.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE | BrickField.LAYER_FALLING
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	var local_size := (xf.basis.inverse() * box.size).abs()
@@ -424,17 +486,34 @@ func _spawn_falling(b: Dictionary, xf: Transform3D, box: AABB, c0: Vector3, rng:
 	return [rb, b, mesh_local]
 
 
+func _nudge_high_blocks() -> int:
+	## 벽 위에 걸려 멈춘 블록은 건물 바깥쪽으로 살짝 밀어 바닥까지 굴러떨어지게 한다 (순간이동 없음).
+	## 반환: 아직 높은 곳(바닥 위 HIGH_M 이상)에 있는 블록 수
+	var center: Vector3 = _falling["center"]
+	var high := 0
+	for e in _falling["bodies"]:
+		var rb: RigidBody3D = e[0]
+		if rb.global_position.y < HIGH_M:
+			continue
+		high += 1
+		if _falling["t"] > 0.5 and rb.linear_velocity.length() < 0.25:
+			# 밀 때마다 세게, 방향도 조금씩 돌려서 틈에 끼어도 빠져나오게 한다
+			var k: int = rb.get_meta("nudges", 0)
+			rb.set_meta("nudges", k + 1)
+			var out := rb.global_position - center
+			out.y = 0.0
+			out = out.normalized() if out.length() > 0.01 else Vector3.RIGHT
+			out = out.rotated(Vector3.UP, deg_to_rad(35.0 * ((k % 3) - 1)))
+			rb.apply_central_impulse((out * (0.9 + 0.5 * k) + Vector3.UP * (0.6 + 0.3 * k)) * rb.mass)
+	return high
+
+
 func _settle() -> void:
-	## 떨어진 블록을 멈추고 DebrisPile 인스턴스로 되돌린다 (CLAUDE.md 11장).
-	## 건물을 뚫고 떨어졌으므로, 남은 벽 안에 박힌 블록은 건물 중심에서 바깥쪽으로 밀어 빈 바닥에 놓는다.
-	var f: BrickField = _falling["field"]
+	## 떨어진 블록을 멈추고 DebrisPile 인스턴스로 되돌린다 (CLAUDE.md 11장). 멈춘 자리 그대로 둔다.
 	var list: Array = []
 	for e in _falling["bodies"]:
 		var rb: RigidBody3D = e[0]
 		var xf: Transform3D = rb.global_transform * (e[2] as Transform3D)
-		if xf.origin.y < -0.05:  # 바닥 밑으로 빠지면 바닥 위로 올린다
-			xf.origin.y = 0.0
-		xf = _push_out_of_structure(f, e[1], xf)
 		list.append([e[1], xf])
 		rb.queue_free()
 	var item_ids := debris.add_many(list)
@@ -443,19 +522,6 @@ func _settle() -> void:
 	sfx.play("place")
 	player.update_aim()
 	refresh_aim()
-
-
-func _push_out_of_structure(f: BrickField, b: Dictionary, xf: Transform3D) -> Transform3D:
-	var mesh := BrickMeshes.get_mesh(b["type"])
-	var center := f.global_transform * f.structure_center()
-	var dir := (xf * mesh.get_aabb()).get_center() - center
-	dir.y = 0.0
-	dir = dir.normalized() if dir.length() > 0.01 else Vector3.RIGHT
-	var step := 0
-	while step < 80 and f.overlaps_structure(xf * mesh.get_aabb()):
-		xf.origin += dir * 0.1
-		step += 1
-	return xf
 
 
 func is_falling() -> bool:
@@ -476,6 +542,10 @@ func undo() -> bool:
 	var e: Dictionary = undo_stack.pop_back()
 	var f: BrickField = e.get("field")
 	match e["op"]:
+		"throw":
+			if debris.items.has(e["item"]):
+				debris.remove(e["item"])
+				carried.append(e["block"])
 		"pick":
 			var pile: DebrisPile = e["pile"]
 			pile.put_back(e["item"], e["block"], e["xf"])

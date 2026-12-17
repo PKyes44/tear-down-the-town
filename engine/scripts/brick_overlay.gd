@@ -1,7 +1,7 @@
 extends Node3D
 ## 하이라이트 겹그림: 종류별 MultiMesh 를 필요할 때만 채운다 (보통 수십 개 이하).
 ## set_layer(name, entries) 로 층(name)마다 따로 관리하고 합쳐서 그린다.
-##   entry = {"field": BrickField, "id": int, "color": Color, "shake": float}
+##   entry = {"field": BrickField, "id": int, "color": Color, "shake": float, "pulse": float (기본 1)}
 
 const SHADER := preload("res://shaders/overlay.gdshader")
 
@@ -83,4 +83,4 @@ func _rebuild() -> void:
 			var f: BrickField = e["field"]
 			mm2.set_instance_transform(i, f.global_transform * f.instance_transform_of(e["id"]))
 			mm2.set_instance_color(i, e["color"])
-			mm2.set_instance_custom_data(i, Color(e.get("shake", 0.0), 0, 0, 0))
+			mm2.set_instance_custom_data(i, Color(e.get("shake", 0.0), e.get("pulse", 1.0), 0, 0))

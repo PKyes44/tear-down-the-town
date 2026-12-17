@@ -26,6 +26,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 func _ready() -> void:
 	floor_snap_length = step_height + 0.05
 	collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE
+	collision_layer = BrickField.LAYER_PLAYER  # 떨어지거나 던진 블록이 플레이어에 걸리지 않게
 	_cam_y = cam.position.y
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

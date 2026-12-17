@@ -60,7 +60,7 @@ func _run() -> void:
 			mid = id
 			break
 	look_at_block(f, mid, 1.8)
-	await snap("4b_3_caution_yellow")
+	await snap("4b_3_pull_target")
 	d.try_pull(f, mid)
 	await snap("4b_4_pull_from_middle")
 	# 오른손에 든 블록 (최대 4개, HUD 는 n/4)

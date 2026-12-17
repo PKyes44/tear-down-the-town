@@ -48,14 +48,6 @@ func _run() -> void:
 	check(r == "pulled" and s.is_stable(), "위에 %s 가 얹힌 #%d → %s, 구조 안정 %s" % [str(above_before), under_id, r, s.is_stable()])
 	d.undo()
 
-	# 2b. 주의(노랑): 위에 얹힌 블록이 있지만 떨어지지 않음 → 조준 시 얹힌 블록 노랑, 뽑힌다
-	d.aim_field = f
-	d.aim_id = under_id
-	d.refresh_aim()
-	var yel: Array = main.overlay.ids_in("predict")
-	yel.sort()
-	check(d.aim_state == "caution" and str(yel) == str(s.blocks_above(under_id)), "주의: #%d 조준 → %s, 노랑 %s = 얹힌 블록 %s" % [under_id, d.aim_state, str(yel), str(s.blocks_above(under_id))])
-
 	# 3. 위험 블록 → 조준 시 붕괴 예측(빨강), 누르면 잠김 + 먼저 뺄 블록(노랑) 힌트
 	var risky_id := -1
 	for id in s.blocks:
@@ -135,6 +127,30 @@ func _run() -> void:
 	var dn: int = d.deposit()
 	check(dn == d.carry_max and d.carried.is_empty() and d.held.shown_count() == 0 and not d.undo(),
 		"내려놓기: %d개 창고로, 손 비움, 되돌리기 없음" % dn)
+
+	# 4c. 던지기: 맨 위 블록이 날아가 떨어진 블록이 되고, 다시 줍거나 되돌릴 수 있다
+	var pile: DebrisPile = main.debris
+	for k in 2:
+		for id in s.blocks:
+			if d.can_pull(d.state_of(f, id)):
+				d.try_pull(f, id)
+				break
+	var n_before: int = d.carried.size()
+	var top_b: Dictionary = d.carried.back()
+	var tr: String = d.throw_block()
+	var g3 := 0
+	while d.is_throwing() and g3 < 400:
+		await physics_frame
+		g3 += 1
+	var landed := -1
+	for item in pile.items:
+		if pile.items[item]["block"] == top_b:
+			landed = item
+	var ly := pile.item_global_aabb(landed).position.y if landed >= 0 else -1.0
+	check(tr == "thrown" and d.carried.size() == n_before - 1 and landed >= 0,
+		"던지기: %s, 손 %d → %d, 떨어진 블록 #%d (바닥 높이 %.2f m, %d 프레임)" % [tr, n_before, d.carried.size(), landed, ly, g3])
+	d.undo()
+	check(d.carried.size() == n_before and not pile.items.has(landed), "던지기 되돌리기: 손 %d" % d.carried.size())
 
 	# 5. 끝까지 해체 (탐욕 순서를 게임 동작으로 재생, 지지대 없음)
 	var steps := 0
