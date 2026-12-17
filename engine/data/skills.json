@@ -1,6 +1,6 @@
 {
- "_note": "스킬 트리 초안 (2026-12-17). CLAUDE.md 3장: 5갈래 x 3단계 + 최종 3개. 단계 개방 = 부지 4 / 8 / 12 완성. pending=true 는 해당 시스템(4c 복원, 4d 재건)이 생기기 전이라 살 수 없음 (체감 없는 노드 금지). values[k] = 레벨 k+1 일 때 값.",
- "prototype_sp": 30,
+ "_note": "스킬 트리 초안 (2026-12-17). SP 는 철거 부위 하나를 다 뜯을 때마다 (parts.json sp). 시작 SP 0, 시험용 F6 +5. CLAUDE.md 3장: 5갈래 x 3단계 + 최종 3개. 단계 개방 = 부지 4 / 8 / 12 완성. pending=true 는 해당 시스템(4c 복원, 4d 재건)이 생기기 전이라 살 수 없음 (체감 없는 노드 금지). values[k] = 레벨 k+1 일 때 값.",
+ "prototype_sp": 0,
  "tier_gate_plots": {"1": 0, "2": 4, "3": 8, "4": 12},
  "tier_cost": {"1": 1, "2": 2, "3": 3, "4": 5},
  "base": {"pull_repeat": 0.12, "reach": 3.0, "collapse": 0, "collapse_radius": 1.5,

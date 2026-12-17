@@ -24,6 +24,8 @@ func _run() -> void:
 	var d: Node = main.dismantle
 	var p: CharacterBody3D = main.player
 	var tree: CanvasLayer = main.skill_tree
+	check(sk.sp == 0, "시작 SP 0 (SP 는 철거 부위를 다 뜯어서 받음)")
+	sk.add_sp(30)  # 시험용 (F6 과 같음)
 	var sp0: int = sk.sp
 
 	# 1. 시작 상태

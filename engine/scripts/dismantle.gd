@@ -18,7 +18,9 @@ extends Node
 
 signal changed  ## 뽑은 개수가 바뀜 (HUD)
 signal full     ## 손이 가득 차서 못 뽑음 (HUD 깜빡임)
-signal collapse_changed  ## 붕괴 모드·미리보기·누르는 진행도가 바뀜 (HUD)
+signal collapse_changed
+signal part_completed(field: BrickField, part_index: int, sp: int)  ## 부위 하나를 다 뜯음 → SP
+signal warn(kind: String)   ## "risky": 붕괴 위험이라 못 뺌 (화면 아래 경고)  ## 붕괴 모드·미리보기·누르는 진행도가 바뀜 (HUD)
 
 const UNDO_MAX := 10
 const CARRY_MAX := 4  ## 한 번에 들 수 있는 블록 수 (2026-12-17 사용자 결정 4개, balance.json carry_max, 스킬로 늘릴 여지)
@@ -137,7 +139,7 @@ func refresh_aim() -> void:
 	var e: Array = []
 	if aim_state == "risky":
 		for b in aim_field.structure.collapse_set(aim_id):
-			e.append({"field": aim_field, "id": b, "color": O_RED, "shake": 1.0})
+			e.append({"field": aim_field, "id": b, "color": O_RED, "shake": 0.0, "pulse": 0.0})  # 색만 (2026-12-17 흔들림 삭제)
 	if e.is_empty():
 		overlay.clear_layer("predict")
 	else:
@@ -206,7 +208,6 @@ func try_pull(f: BrickField, id: int) -> String:
 		return st
 	if is_full():
 		sfx.play("lock")
-		overlay.set_layer("shake", [{"field": f, "id": id, "color": Color(1, 1, 1, 0.25), "shake": 1.0}])
 		_hint_until = _time + 0.5
 		full.emit()
 		return "full"
@@ -218,6 +219,7 @@ func try_pull(f: BrickField, id: int) -> String:
 	_last_pull = _time
 	sfx.play("pop")
 	_fly_to_hand(f, id, b)
+	check_parts(f)
 	changed.emit()
 	player.update_aim()
 	refresh_aim()
@@ -226,10 +228,10 @@ func try_pull(f: BrickField, id: int) -> String:
 
 func _feedback_locked(f: BrickField, id: int, first: Array, sound: String) -> void:
 	sfx.play(sound)
-	overlay.set_layer("shake", [{"field": f, "id": id, "color": Color(1, 1, 1, 0.25), "shake": 1.0}])
+	warn.emit("risky")  # 흔들림 대신 화면 아래 경고 (2026-12-17)
 	var e: Array = []
 	for b in first:
-		e.append({"field": f, "id": b, "color": O_HINT, "shake": 0.0})
+		e.append({"field": f, "id": b, "color": O_HINT, "shake": 0.0, "pulse": 0.0})
 	overlay.set_layer("hint", e)
 	_hint_until = _time + HINT_TIME
 
@@ -510,9 +512,25 @@ func execute_collapse(f: BrickField, ids: Array) -> bool:
 		"center": f.global_transform * f.structure_center()}
 	sfx.play("thud")
 	overlay.clear_layer("predict")
+	check_parts(f)
 	player.update_aim()
 	refresh_aim()
 	return true
+
+
+func check_parts(f: BrickField) -> Array[int]:
+	## 다 뜯은 부위마다 한 번만 SP 지급 (되돌리기로 블록이 돌아와도 다시 주거나 빼앗지 않는다)
+	var done: Array[int] = []
+	for i in f.parts.size():
+		if f.parts[i]["awarded"]:
+			continue
+		if f.part_remaining(i).is_empty():
+			f.parts[i]["awarded"] = true
+			var sp := int(f.parts[i].get("sp", 1))
+			Skills.add_sp(sp)
+			done.append(i)
+			part_completed.emit(f, i, sp)
+	return done
 
 
 func _spawn_falling(b: Dictionary, xf: Transform3D, box: AABB, c0: Vector3, rng: RandomNumberGenerator) -> Array:

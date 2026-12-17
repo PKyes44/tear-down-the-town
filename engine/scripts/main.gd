@@ -13,6 +13,7 @@ var sfx: Node
 var dismantle: Node
 var debris: DebrisPile
 var skill_tree: CanvasLayer
+var part_hud: CanvasLayer
 
 
 func _ready() -> void:
@@ -27,6 +28,7 @@ func _ready() -> void:
 		add_child(field)
 		var data: Dictionary = _load_json(f["data"])
 		field.build(f["id"], data["blocks"], f.get("aged", false))
+		field.load_parts((f["data"] as String).get_base_dir().path_join("parts.json"))
 		fields[f["id"]] = field
 	var s: Array = town["player_spawn_m"]
 	player.position = Vector3(s[0], s[1], s[2])
@@ -56,12 +58,17 @@ func _ready() -> void:
 	dismantle.full.connect(hud.flash_full)
 	dismantle.collapse_changed.connect(func(): hud.set_collapse(dismantle.collapse_mode, dismantle.preview, dismantle.hold))
 	_on_dismantle_changed()
+	part_hud = preload("res://scripts/part_hud.gd").new()
+	part_hud.name = "PartHud"
+	add_child(part_hud)
+	part_hud.setup(player, dismantle)
 	# 스킬창 (Tab). 열려 있는 동안 게임은 멈춘다 → 소리만 계속 나게
 	sfx.process_mode = Node.PROCESS_MODE_ALWAYS
 	skill_tree = preload("res://scripts/skill_tree.gd").new()
 	skill_tree.name = "SkillTree"
 	skill_tree.sfx = sfx
 	add_child(skill_tree)
+	skill_tree.opened_changed.connect(func(o): part_hud.visible = not o; part_hud.guide.visible = not o)
 
 
 func _on_dismantle_changed() -> void:

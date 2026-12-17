@@ -2,12 +2,14 @@ extends CanvasLayer
 ## 스킬창 (Tab / 패드 Start). 작업장 코르크보드 느낌의 판 위에 아이콘 카드.
 ## - 열면 게임이 멈추고 마우스가 풀린다. 카드를 누르면(왼클릭 / A) SP 로 한 레벨 산다.
 ## - 초기화 버튼: 무료, 쓴 SP 전부 돌려받음. (CLAUDE.md 3장은 "작업장에서" — 작업장(4c) 전까지는 어디서나)
-## - 글자는 최소: 카드에는 아이콘·레벨 점·비용만. 이름·효과 수치는 아래 설명 칸에만.
+## - 글자는 최소: 카드에는 아이콘·레벨 점·비용만. 이름·효과 수치는 마우스를 올리거나(패드 포커스) 카드 옆 설명 상자에.
+## - 1280×800 기준으로 그린 판을 화면 크기에 맞춰 비율 유지로 키우고 줄인다 (어떤 해상도·화면비든 전부 보임).
 ## 데이터 = Skills (autoload) + data/skills.json
 
 signal opened_changed(open: bool)
 
-const BOARD := Rect2(60, 36, 1160, 728)
+const DESIGN := Vector2(1280, 748)   ## 판을 그리는 기준 크기 (화면에 맞춰 scale)
+const BOARD := Rect2(60, 36, 1160, 676)
 const COL_X0 := 170.0
 const COL_W := 206.0
 const ROW_Y := {1: 158.0, 2: 290.0, 3: 422.0, 4: 560.0}
@@ -30,12 +32,14 @@ var cards := {}          ## node id -> SkillCard
 var reset_btn: Button
 var _detail_id := ""
 var _font: Font
+var _dim: ColorRect
+var _tip: Control        ## 설명 상자 (카드 위에 그림)
 
 
 func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_font = _korean_font()
+	_font = UiFont.korean()
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var th := Theme.new()
@@ -43,8 +47,13 @@ func _ready() -> void:
 	root.theme = th
 	root.visible = false
 	add_child(root)
+	_dim = ColorRect.new()
+	_dim.color = Color(0, 0, 0, 0.6)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_dim)
 	board = Control.new()
-	board.set_anchors_preset(Control.PRESET_FULL_RECT)
+	board.size = DESIGN
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.draw.connect(_draw_board)
 	root.add_child(board)
@@ -56,6 +65,7 @@ func _ready() -> void:
 		c.position = card_pos(n)
 		c.pressed.connect(_on_card_pressed.bind(n["id"]))
 		c.mouse_entered.connect(_show_detail.bind(n["id"]))
+		c.mouse_exited.connect(_hide_detail.bind(n["id"]))
 		c.focus_entered.connect(_show_detail.bind(n["id"]))
 		board.add_child(c)
 		cards[n["id"]] = c
@@ -68,8 +78,24 @@ func _ready() -> void:
 	reset_btn.pressed.connect(_on_reset)
 	reset_btn.mouse_entered.connect(_show_detail.bind("_reset"))
 	reset_btn.focus_entered.connect(_show_detail.bind("_reset"))
+	reset_btn.mouse_exited.connect(_hide_detail.bind("_reset"))
 	board.add_child(reset_btn)
+	_tip = Control.new()
+	_tip.size = DESIGN
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.draw.connect(_draw_tip)
+	board.add_child(_tip)
 	Skills.changed.connect(_refresh)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+
+func _fit() -> void:
+	## 판 전체가 화면 안에 들어오도록 비율 유지 배율 + 가운데 정렬
+	var vs := get_viewport().get_visible_rect().size
+	var k := minf(vs.x / DESIGN.x, vs.y / DESIGN.y)
+	board.scale = Vector2(k, k)
+	board.position = ((vs - DESIGN * k) * 0.5).floor()
 
 
 func card_pos(n: Dictionary) -> Vector2:
@@ -115,6 +141,7 @@ func set_open(on: bool) -> void:
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
 	if on:
+		_fit()
 		_refresh()
 		var first := _first_focus()
 		if first != null:
@@ -155,18 +182,30 @@ func _refresh() -> void:
 	for id in cards:
 		cards[id].queue_redraw()
 	board.queue_redraw()
+	_tip.queue_redraw()
 
 
 func _show_detail(id: String) -> void:
 	_detail_id = id
-	board.queue_redraw()
+	_tip.queue_redraw()
+
+
+func _hide_detail(id: String) -> void:
+	# 마우스가 떠나면 설명을 닫는다. 패드 포커스가 남아 있으면 그 카드 설명으로
+	if _detail_id != id:
+		return
+	var f := board.get_viewport().gui_get_focus_owner()
+	_detail_id = ""
+	for k in cards:
+		if cards[k] == f and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_detail_id = k
+	_tip.queue_redraw()
 
 
 # ── 그리기 ──────────────────────────────────────────
 
 func _draw_board() -> void:
 	var b := board
-	b.draw_rect(Rect2(Vector2.ZERO, b.size), Color(0, 0, 0, 0.55))
 	# 코르크판 + 나무 테두리 + 점무늬
 	b.draw_rect(BOARD.grow(10), Color(0.36, 0.24, 0.14))
 	b.draw_rect(BOARD, C_CORK)
@@ -211,47 +250,66 @@ func _draw_board() -> void:
 				var from: Vector2 = card_pos(m) + Vector2(CARD.x * 0.5, CARD.y)
 				var lit := Skills.level(m["id"]) > 0
 				b.draw_line(from, to, Color(C_OWNED, 0.9) if lit else Color(C_PAPER, 0.35), 3.0 if lit else 2.0, true)
-	_draw_detail(b)
 
 
-func _draw_detail(b: Control) -> void:
-	var r := Rect2(BOARD.position.x + 24, 676, BOARD.size.x - 48, 72)
-	b.draw_rect(r, Color(C_PAPER, 0.95))
+func _draw_tip() -> void:
+	## 카드 옆 설명 상자: 이름, 설명 + 지금 → 다음 수치, 비용, 레벨, 상태
 	if _detail_id == "":
 		return
-	var x := r.position.x + 20
-	var y := r.position.y + 30
+	var b := _tip
+	var anchor: Rect2
+	var title := ""
+	var line := ""
+	var right := ""
+	var msg := ""
+	var col := C_INK
+	var icon := ""
 	if _detail_id == "_reset":
-		SkillIcons.draw_icon(b, "reset", Vector2(x + 12, y + 6), 14.0, C_INK)
-		b.draw_string(_font, Vector2(x + 40, y), "초기화 (무료)", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, C_INK)
-		b.draw_string(_font, Vector2(x + 40, y + 26), "찍은 스킬을 모두 지우고 쓴 SP %d 을(를) 돌려받습니다" % Skills.spent(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(C_INK, 0.75))
-		return
-	var n: Dictionary = Skills.by_id[_detail_id]
-	var id: String = _detail_id
-	SkillIcons.draw_icon(b, n["icon"], Vector2(x + 12, y + 6), 14.0, C_INK)
-	b.draw_string(_font, Vector2(x + 40, y), n["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, C_INK)
-	var lv := Skills.level(id)
-	var mx := Skills.max_level(id)
-	var line: String = n["desc"]
-	if n.has("stat") and n.has("unit"):
-		var unit: String = n["unit"]
-		var now := _fmt(Skills.node_value(id, lv)) + unit
-		if lv < mx:
-			line += "   %s → %s" % [now, _fmt(Skills.node_value(id, lv + 1)) + unit]
-		else:
-			line += "   %s" % now
-	b.draw_string(_font, Vector2(x + 40, y + 26), line, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 360, 16, Color(C_INK, 0.8))
-	# 오른쪽: 상태
-	var st := Skills.can_buy(id)
-	var msg: String = {"ok": "누르면 배움", "max": "최대 레벨", "sp": "SP 부족", "prereq": "아래 단계를 먼저",
-			"gate": "부지 %d 완성 후" % Skills.gate_plots(int(n["tier"])),
-			"pending": "준비 중 (%s)" % str(n.get("pending", ""))}[st]
-	var col: Color = C_OK.darkened(0.25) if st == "ok" else (C_INK if st == "max" else C_RED)
-	var rx := r.end.x - 300
-	SkillIcons.draw_icon(b, "coin", Vector2(rx, y - 6), 9.0, C_OWNED.darkened(0.2))
-	b.draw_string(_font, Vector2(rx + 14, y), "%d" % Skills.cost(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, C_INK)
-	b.draw_string(_font, Vector2(rx + 50, y), "Lv %d / %d" % [lv, mx], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, C_INK)
-	b.draw_string(_font, Vector2(rx, y + 26), msg, HORIZONTAL_ALIGNMENT_LEFT, 280, 16, col)
+		anchor = Rect2(reset_btn.position, reset_btn.size)
+		icon = "reset"
+		title = "초기화 (무료)"
+		line = "찍은 스킬을 모두 지우고 쓴 SP %d 을(를) 돌려받습니다" % Skills.spent()
+	else:
+		var id: String = _detail_id
+		var n: Dictionary = Skills.by_id[id]
+		anchor = Rect2(card_pos(n), CARD)
+		icon = n["icon"]
+		title = n["name"]
+		var lv := Skills.level(id)
+		var mx := Skills.max_level(id)
+		line = n["desc"]
+		if n.has("stat") and n.has("unit"):
+			var unit: String = n["unit"]
+			var now := _fmt(Skills.node_value(id, lv)) + unit
+			line += ("\n지금 %s  →  다음 %s" % [now, _fmt(Skills.node_value(id, lv + 1)) + unit]) if lv < mx else ("\n지금 %s (최대)" % now)
+		right = "Lv %d / %d" % [lv, mx]
+		var st := Skills.can_buy(id)
+		msg = {"ok": "누르면 배움 (SP %d)" % Skills.cost(id), "max": "최대 레벨", "sp": "SP 부족 (필요 %d)" % Skills.cost(id),
+				"prereq": "아래 단계를 먼저 배워야 함", "gate": "부지 %d 완성 후 열림" % Skills.gate_plots(int(n["tier"])),
+				"pending": "준비 중 (%s 에서 추가)" % str(n.get("pending", ""))}[st]
+		col = C_OK.darkened(0.3) if st == "ok" else (C_INK if st == "max" else C_RED)
+	var lines := line.split("\n")
+	var w := 330.0
+	var h := 64.0 + lines.size() * 22.0 + (24.0 if msg != "" else 0.0)
+	# 카드 오른쪽, 넘치면 왼쪽. 위아래도 판 안으로
+	var pos := Vector2(anchor.end.x + 12, anchor.position.y)
+	if pos.x + w > BOARD.end.x:
+		pos.x = anchor.position.x - w - 12
+	pos.y = clampf(pos.y, BOARD.position.y + 8, BOARD.end.y - h - 8)
+	var r := Rect2(pos, Vector2(w, h))
+	b.draw_rect(Rect2(r.position + Vector2(4, 5), r.size), Color(0, 0, 0, 0.35))
+	b.draw_rect(r, Color(C_PAPER, 0.98))
+	b.draw_rect(r, Color(C_INK, 0.5), false, 1.5)
+	var x := r.position.x + 16
+	var y := r.position.y + 30
+	SkillIcons.draw_icon(b, icon, Vector2(x + 12, y - 7), 13.0, C_INK)
+	b.draw_string(_font, Vector2(x + 36, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, C_INK)
+	if right != "":
+		b.draw_string(_font, Vector2(r.end.x - 90, y), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(C_INK, 0.7))
+	for i in lines.size():
+		b.draw_string(_font, Vector2(x, y + 28 + i * 22), lines[i], HORIZONTAL_ALIGNMENT_LEFT, w - 32, 16, Color(C_INK, 0.85))
+	if msg != "":
+		b.draw_string(_font, Vector2(x, y + 28 + lines.size() * 22 + 6), msg, HORIZONTAL_ALIGNMENT_LEFT, w - 32, 16, col)
 
 
 static func _fmt(v: float) -> String:
@@ -270,14 +328,6 @@ func _reset_icon() -> Texture2D:
 		img.set_pixel(19 - k, 5 + k / 2, Color.WHITE)
 		img.set_pixel(19, 5 + k, Color.WHITE)
 	return ImageTexture.create_from_image(img)
-
-
-static func _korean_font() -> Font:
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", "Noto Sans KR",
-			"Apple SD Gothic Neo", "NanumGothic", "WenQuanYi Zen Hei"])
-	f.font_weight = 600
-	return f
 
 
 # ── 카드 ─────────────────────────────────────────────

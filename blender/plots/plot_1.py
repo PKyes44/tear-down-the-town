@@ -1,6 +1,6 @@
 """부지 1 "낡은 마구간" 생성기 (CLAUDE.md 5장 산출물 중 데이터 3종 + 잔해).
 
-  python -I blender/plots/plot_1.py          -> export/plots/plot_1/{old,new_A,plot}.json, export/town/rubble_1.json
+  python -I blender/plots/plot_1.py          -> export/plots/plot_1/{old,new_A,plot,parts}.json, export/town/rubble_1.json
 
 순수 Python (bpy 불필요). 시드 고정이라 다시 돌리면 같은 결과.
 폐허(old)와 재건 A(new_A)는 같은 마구간 생성기에서 나온다: 폐허 = 같은 건물을 aging.py 로 무너뜨린 것.
@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "blender" / "lib"))
 from grid import Block, Grid, save_json  # noqa: E402
 import aging  # noqa: E402
 import structure as st  # noqa: E402
+import parts as parts_lib  # noqa: E402
 
 TARGET_OLD = 1168
 FW, FD = 42, 38                 # 부지 격자 (칸) = 약 8.0 x 7.2 m
@@ -319,6 +320,10 @@ def main():
         "unlock_tool": None, "opens_path_to": [],
         "rubble": ["rubble_1"], "self_sufficient_A": True,
         "cam_before_after": {"pos": [0, 0, 0], "rot": [0, 0, 0], "fov": 50}})
+    # 철거 부위 (2026-12-17): 부위 하나를 다 뜯으면 SP. old 를 만든 치수(NEW_DIMS) 기준
+    plist = parts_lib.split(old.blocks.values(), (X0, Y0, X1, Y1), WALL, (X0 - 6, X1 + 5))
+    save_json(out / "parts.json", {"plot": 1, "parts": plist})
+    print("부위: " + ", ".join(f"{p['name']} {len(p['blocks'])}" for p in plist))
     save_json(ROOT / "export" / "town" / "rubble_1.json", {"id": "rubble_1", "blocks": rubble.to_list()})
     print(f"old {len(old.blocks)}  new_A {len(steps)}  rubble {len(rubble.blocks)}")
     print(f"부족(잔해에서 조달) {sum(short.values())}개 {len(short)}종: {dict(short)}")

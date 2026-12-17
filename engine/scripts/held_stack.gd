@@ -18,9 +18,8 @@ func _ready() -> void:
 	var cm := _flat(CUFF)
 	# 벙어리장갑 형태: 손바닥(받침) + 네 손가락 덩어리(바깥쪽 옆면을 감싸 올라감) + 엄지 + 손목 커프.
 	# 모두 타원체라 이음매가 둥글게 붙는다.
-	_blob(gm, Vector3(0.105, 0.032, 0.115), Vector3(0.0, -0.018, 0.005), Vector3.ZERO, "Palm")
-	_blob(gm, Vector3(0.038, 0.085, 0.105), Vector3(0.056, 0.016, 0.0), Vector3(0, 0, deg_to_rad(-12)), "Fingers")
-	_blob(gm, Vector3(0.032, 0.03, 0.07), Vector3(-0.05, -0.004, 0.035), Vector3(0, deg_to_rad(28), deg_to_rad(10)), "Thumb")
+	# 손가락 없이 손 덩어리 하나 (2026-12-17 사용자 요청: 손가락은 표현하지 않아도 됨)
+	_blob(gm, Vector3(0.125, 0.042, 0.15), Vector3(0.0, -0.02, 0.01), Vector3.ZERO, "Hand")
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.046
 	cyl.bottom_radius = 0.05

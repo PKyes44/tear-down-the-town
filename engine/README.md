@@ -34,6 +34,7 @@ godot --headless --path engine --script res://tests/test_4a.gd        # 블록 �
 godot --headless --path engine --script res://tests/test_structure.gd # 구조 판정 = Python structure.py
 godot --headless --path engine --script res://tests/test_4b.gd        # 뽑기·잠김·힌트·되돌리기·끝까지 해체
 godot --headless --path engine --script res://tests/test_roof_walk.gd # 사다리로 올라탄 뒤 지붕 위 이동 중 몸·카메라가 블록과 겹치지 않음
+godot --headless --path engine --script res://tests/test_parts.gd     # 철거 부위: 나눔·정보·다 뜯으면 SP·경고·스킬창 화면 맞춤
 godot --headless --path engine --script res://tests/test_skills.gd    # 스킬 트리: SP 사기·선행 조건·준비 중·효과 적용·초기화·Tab
 godot --headless --path engine --script res://tests/test_ladder.gd    # 사다리 놓기·늘어남·오르기·올라타기·지붕 손 닿기·벽 없어지면 눕기
 godot --headless --path engine --script res://tests/test_collapse.gd  # 통제 붕괴·떨어진 블록 줍기·지붕 내리기
@@ -48,7 +49,8 @@ godot --path engine --script res://tests/shot.gd -- <폴더>          # 스크�
 - `scripts/structure.gd` 구조 판정 (structure.py 이식). 기준값: `python -I tools/export_structure_fixture.py`
 - `scripts/dismantle.gd` 해체 규칙: 조준 상태 흰/노랑/빨강, 붕괴 예측, 먼저 뺄 블록 힌트, 되돌리기
 - `scripts/skills.gd` 스킬 상태 autoload (SP, 레벨, 효과 stat). 데이터 `data/skills.json`
-- `scripts/skill_tree.gd` + `skill_icons.gd` 스킬창 (Tab, 코르크판 + 아이콘 카드)
+- `scripts/skill_tree.gd` + `skill_icons.gd` 스킬창 (Tab, 코르크판 + 아이콘 카드, 화면 비율 맞춤, 마우스 올리면 설명)
+- `scripts/part_hud.gd` 철거 부위 가이드라인·우상단 부위 정보·붕괴 위험 경고·부위 완료 알림 (부위 = data/plots/plot_<n>/parts.json)
 - `scripts/ladder.gd` 기본 공구 사다리 (임시 박스 형태)
 - `scripts/debris_pile.gd` 통제 붕괴로 바닥에 떨어진 블록 더미 (MultiMesh + 회전 박스 충돌)
 - `scripts/held_stack.gd` 화면 오른쪽 아래 오른손 + 든 블록 (한도 4)

@@ -29,6 +29,9 @@ var _shape_of := {}       ## 블록 id -> 셰이프 번호
 var _hidden := {}         ## 뽑혀서 숨긴 블록 id -> true
 var _vis := {}            ## id -> [instance color (a = seed), custom (더러움, 금, 이끼, 진흙)]
 var structure: BrickStructure   ## 구조 판정 (뽑기·위험·지지대)
+## 철거 부위 (data/plots/plot_<n>/parts.json). [{id, name, sp, blocks: [ids], awarded}]
+var parts: Array = []
+var part_of := {}         ## 블록 id -> parts 번호
 static var material: ShaderMaterial
 
 
@@ -117,6 +120,59 @@ func _build_collision(list: Array) -> void:
 		_shape_of[int(b["id"])] = _shape_block.size()
 		_shape_block.append(int(b["id"]))
 	by_body[_body] = self
+
+
+func load_parts(path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	parts = d["parts"]
+	for i in parts.size():
+		parts[i]["awarded"] = false
+		for id in parts[i]["blocks"]:
+			part_of[int(id)] = i
+
+
+func part_remaining(pi: int) -> Array[int]:
+	## 부위에서 아직 건물에 남은 블록 id
+	var out: Array[int] = []
+	for id in parts[pi]["blocks"]:
+		if structure.blocks.has(int(id)):
+			out.append(int(id))
+	return out
+
+
+func part_info(pi: int) -> Dictionary:
+	## 우상단 정보용: 남은 수, 전체, 위험(잠김) 수, 지금 뺄 수 있는 수, 종류·색 구성 (많은 순)
+	var rem := part_remaining(pi)
+	var risky := structure.risky()
+	var n_risky := 0
+	var comp := {}
+	for id in rem:
+		if risky.has(id):
+			n_risky += 1
+		var b: Dictionary = structure.blocks[id]
+		var k := "%s:%s" % [b["type"], b["color"]]
+		comp[k] = int(comp.get(k, 0)) + 1
+	var keys := comp.keys()
+	keys.sort_custom(func(a, b): return comp[a] > comp[b] or (comp[a] == comp[b] and a < b))
+	var list: Array = []
+	for k in keys:
+		list.append([k, comp[k]])
+	return {"name": parts[pi]["name"], "remaining": rem.size(), "total": (parts[pi]["blocks"] as Array).size(),
+		"risky": n_risky, "free": rem.size() - n_risky, "comp": list, "sp": int(parts[pi].get("sp", 1)),
+		"awarded": parts[pi]["awarded"]}
+
+
+func part_global_aabb(pi: int) -> AABB:
+	## 부위에서 남은 블록들을 감싸는 상자 (가이드라인)
+	var box := AABB()
+	var first := true
+	for id in part_remaining(pi):
+		var a := block_global_aabb(id)
+		box = a if first else box.merge(a)
+		first = false
+	return box
 
 
 func hide_block(id: int) -> void:
