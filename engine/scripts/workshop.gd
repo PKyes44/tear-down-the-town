@@ -4,6 +4,7 @@ extends Node3D
 ## - 입고함: 든 블록을 넣는다 (G/Y, 또는 입고함을 보고 클릭). 상태별로 나뉜다: ok → 선반, dirty → 세척 대기, cracked/broken → 접착 대기
 ## - 세척대·접착대: 보고 길게 누르면 한 번에 wash_batch / glue_batch 개 처리 → 선반. 계속 누르고 있으면 이어서 처리
 ## - 선반: 공용 창고. 종류×색별 수량 (견본 블록 + 숫자)
+## - 현장 수거함 (스킬): B 로 부지 앞에 놓고, 넣은 블록은 다 차거나 시간이 되면 입고함으로 (손 운반 왕복 줄이기)
 ## - 코르크보드: 클릭하면 스킬창. 스킬 초기화는 작업장 안에서만 (CLAUDE.md 3장)
 ## 형태는 코드로 만든 단순 박스 플레이스홀더 (CLAUDE.md 8장)
 
@@ -30,6 +31,13 @@ var _test_hold := ""       ## 테스트: 이 작업대를 누르고 있는 것�
 var _labels := {}
 var _shelf_root: Node3D
 var _bodies: Array[RID] = []
+## 현장 수거함 (운반 2단계 스킬 c_field_bin, 2026-12-17 사용자 OK). 부지 앞에 놓고 넣으면 작업장 입고함으로 보낸다
+var bin: Node3D = null
+var bin_items: Array = []
+var bin_timer := 0.0       ## 첫 블록을 넣은 뒤 지난 시간
+var bin_sent := 0          ## 수거함으로 보낸 총 수
+var _bin_label: Label3D
+var _bin_rid: RID
 
 
 func setup(p: CharacterBody3D, balance: Dictionary, fx: Node) -> void:
@@ -58,7 +66,7 @@ func setup(p: CharacterBody3D, balance: Dictionary, fx: Node) -> void:
 	_labels["intake"].position = Vector3(-2.1, 1.05, -1.7)
 	_labels["wash"].position = Vector3(-0.5, 1.3, -1.9)
 	_labels["glue"].position = Vector3(1.1, 1.3, -1.9)
-	Skills.changed.connect(_refresh)
+	Skills.changed.connect(_on_skills_changed)
 	_refresh()
 
 
@@ -94,6 +102,136 @@ func can_deposit() -> bool:
 	if aim == "intake":
 		return true
 	return player != null and player.global_position.distance_to(to_global(Vector3(-2.1, 0, -1.7))) <= 1.6
+
+
+# ── 현장 수거함 ──────────────────────────────────────
+
+func bin_level() -> int:
+	return int(Skills.stat("field_bin"))
+
+
+func bin_cap() -> int:
+	return int((bal.get("field_bin_cap", [24, 48]) as Array)[clampi(bin_level() - 1, 0, 1)])
+
+
+func bin_interval() -> float:
+	return float((bal.get("field_bin_interval", [30.0, 15.0]) as Array)[clampi(bin_level() - 1, 0, 1)])
+
+
+func place_bin() -> String:
+	## B: 플레이어 앞 1.3 m 땅에 수거함을 놓는다 (이미 있으면 옮김). 안에 든 블록은 그대로
+	if bin_level() <= 0:
+		return "locked"
+	var fwd := -player.global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var pos := player.global_position + fwd * 1.3
+	if bin == null:
+		_make_bin()
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 3.0, pos + Vector3.DOWN * 3.0, BrickField.LAYER_GROUND)
+	q.exclude = [_bin_rid]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	pos.y = (hit["position"] as Vector3).y if not hit.is_empty() else 0.0
+	bin.global_position = pos
+	bin.rotation.y = atan2(fwd.x, fwd.z)
+	_refresh_bin()
+	return "placed"
+
+
+func can_bin() -> bool:
+	return bin != null and player != null and (aim == "bin" or player.global_position.distance_to(bin.global_position) <= 1.6)
+
+
+func bin_receive(blocks: Array) -> int:
+	bin_items.append_array(blocks)
+	if bin_items.size() >= bin_cap():
+		send_bin()
+	_refresh_bin()
+	return blocks.size()
+
+
+func send_bin() -> int:
+	## 수거함 → 작업장 입고함 (상태별 분류는 입고함과 같음)
+	var n := bin_items.size()
+	if n == 0:
+		return 0
+	var items := bin_items.duplicate()
+	bin_items.clear()
+	bin_timer = 0.0
+	bin_sent += n
+	receive(items)
+	if sfx != null:
+		sfx.play("place")
+	_refresh_bin()
+	return n
+
+
+func _on_skills_changed() -> void:
+	if bin != null and bin_level() <= 0:  # 스킬 초기화: 안에 든 블록은 보내고 수거함은 걷는다 (블록은 사라지지 않는다)
+		send_bin()
+		by_body.erase(_bin_rid)
+		bin.queue_free()
+		bin = null
+	_refresh()
+
+
+func _make_bin() -> void:
+	bin = Node3D.new()
+	bin.name = "FieldBin"
+	get_parent().add_child(bin)
+	var size := Vector3(0.8, 0.55, 0.6)
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	body.mesh = bm
+	body.position.y = size.y * 0.5
+	body.material_override = _mat(C_WOOD)
+	bin.add_child(body)
+	for sx in [-1.0, 1.0]:  # 테두리 (짙은 나무)
+		var rim := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(0.06, 0.08, size.z + 0.04)
+		rim.mesh = rm
+		rim.position = Vector3(sx * (size.x * 0.5 - 0.03), size.y + 0.02, 0)
+		rim.material_override = _mat(C_WOOD_DARK)
+		bin.add_child(rim)
+	var inner := MeshInstance3D.new()
+	var im := BoxMesh.new()
+	im.size = Vector3(size.x - 0.12, 0.02, size.z - 0.12)
+	inner.mesh = im
+	inner.position.y = size.y + 0.005
+	inner.material_override = _mat(Color(0.2, 0.15, 0.1))
+	bin.add_child(inner)
+	var sb := StaticBody3D.new()
+	sb.collision_layer = BrickField.LAYER_GROUND
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	cs.position.y = size.y * 0.5
+	sb.add_child(cs)
+	bin.add_child(sb)
+	_bin_rid = sb.get_rid()
+	by_body[_bin_rid] = "bin"
+	_bin_label = Label3D.new()
+	_bin_label.font = UiFont.korean()
+	_bin_label.font_size = 44
+	_bin_label.pixel_size = 0.004
+	_bin_label.outline_size = 10
+	_bin_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_bin_label.no_depth_test = true
+	_bin_label.position.y = 0.95
+	bin.add_child(_bin_label)
+
+
+func _refresh_bin() -> void:
+	if bin == null:
+		return
+	var t := "%d / %d" % [bin_items.size(), bin_cap()]
+	if not bin_items.is_empty():
+		t += "   %d초" % ceili(bin_interval() - bin_timer)
+	_bin_label.text = t
+	changed.emit()
 
 
 func receive(blocks: Array) -> int:
@@ -146,6 +284,13 @@ func _process(dt: float) -> void:
 	Skills.reset_allowed = player_inside()
 	var rid: RID = player.aim_rid
 	aim = by_body.get(rid, "")
+	if bin != null and not bin_items.is_empty():
+		var before := ceili(bin_interval() - bin_timer)
+		bin_timer += dt
+		if bin_timer >= bin_interval():
+			send_bin()
+		elif ceili(bin_interval() - bin_timer) != before:
+			_refresh_bin()
 	var holding := _test_hold if _test_hold != "" else (aim if Input.is_action_pressed("interact") else "")
 	if holding in ["wash", "glue"] and not (wash_queue if holding == "wash" else glue_queue).is_empty():
 		hold += dt / hold_time(holding)
@@ -273,6 +418,8 @@ func _body(name: String, center: Vector3, size: Vector3) -> void:
 func _exit_tree() -> void:
 	for r in _bodies:
 		by_body.erase(r)
+	if bin != null:
+		by_body.erase(_bin_rid)
 
 
 static func _mat(c: Color) -> StandardMaterial3D:

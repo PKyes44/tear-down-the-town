@@ -112,5 +112,43 @@ func _run() -> void:
 	var dmg: Dictionary = d.collapse_damage(40)
 	check(dmg["cracked"] > 0, "붕괴 손상 (40개): 금 %d (t_접착 %.3f s)" % [dmg["cracked"], ws.effective_t_glue()])
 
+	# 9. 현장 수거함 (운반 2단계 스킬, 2026-12-17 사용자 OK)
+	sk.reset()
+	check(ws.place_bin() == "locked" and ws.bin == null, "스킬 없음: 수거함 못 놓음")
+	sk.add_sp(10)
+	sk.buy("c_big_hands")
+	var bought: bool = sk.buy("c_field_bin")
+	check(bought and ws.bin_level() == 1 and ws.bin_cap() == 24 and is_equal_approx(ws.bin_interval(), 30.0), "현장 수거함 Lv1: 24개 · 30초")
+	p.global_position = f.global_position + Vector3(4, 0.05, 6)
+	await physics_frame
+	check(ws.place_bin() == "placed" and ws.bin != null and p.global_position.distance_to(ws.bin.global_position) < 1.6,
+		"B: 플레이어 앞에 수거함 (거리 %.2f m)" % p.global_position.distance_to(ws.bin.global_position))
+	var took := 0
+	for id in f.structure.blocks.keys():
+		if took == 4:
+			break
+		if d.state_of(f, id) == "free" and d.try_pull(f, id) == "pulled":
+			took += 1
+	p.global_position = f.global_position + Vector3(4, 0.05, 6)
+	await physics_frame
+	var rec0: int = ws.received
+	var nb: int = d.deposit()
+	check(nb == 4 and ws.bin_items.size() == 4 and ws.received == rec0, "수거함에 넣기: 4개 담김, 아직 작업장으로 안 감")
+	ws.bin_timer = 29.95
+	for i in 10:
+		await process_frame
+	check(ws.bin_items.is_empty() and ws.received == rec0 + 4 and ws.bin_sent == 4, "30초 지나면 작업장 입고함으로 (받은 수 %d)" % (ws.received - rec0))
+	var fake: Array = []
+	for i in 24:
+		fake.append({"type": "1x1", "color": "white", "condition": "dirty"})
+	ws.bin_receive(fake)
+	check(ws.bin_items.is_empty() and ws.bin_sent == 28, "24개 다 차면 바로 보냄")
+	sk.buy("c_field_bin")
+	check(ws.bin_cap() == 48 and is_equal_approx(ws.bin_interval(), 15.0), "Lv2: 48개 · 15초")
+	ws.bin_receive([{"type": "1x1", "color": "white", "condition": "ok"}, {"type": "1x1", "color": "white", "condition": "ok"}])
+	var rec1: int = ws.received
+	sk.reset()
+	check(ws.bin == null and ws.received == rec1 + 2, "스킬 초기화: 수거함 걷고 안의 2개는 작업장으로 (블록은 사라지지 않음)")
+
 	print("OK: 실패 0" if fails == 0 else "NG: 실패 %d" % fails)
 	quit(1 if fails else 0)

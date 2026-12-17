@@ -70,6 +70,11 @@ static func draw_icon(ci: CanvasItem, key: String, c: Vector2, s: float, col: Co
 			ci.draw_arc(c + Vector2(0, s * 0.6), s * 0.9, PI * 1.05, PI * 1.85, 16, col, w * 1.2, true)
 			_arrow_head(ci, c + Vector2(s * 0.75, s * 0.05), Vector2(0.6, 0.8).normalized(), s * 0.4, col)
 			_block(ci, c + Vector2(-s * 0.7, s * 0.6), Vector2(s * 0.6, s * 0.45), col, w)
+		"field_bin":  # 수거함 + 위로 보내는 화살표
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.75, s * 0.05), Vector2(s * 1.5, s * 0.75)), col, false, w)
+			ci.draw_line(c + Vector2(-s * 0.75, s * 0.42), c + Vector2(s * 0.75, s * 0.42), col, w * 0.7)
+			ci.draw_line(c + Vector2(0, -s * 0.15), c + Vector2(0, -s * 0.9), col, w * 1.2)
+			_arrow_head(ci, c + Vector2(0, -s * 0.95), Vector2.UP, s * 0.35, col)
 		"sort":
 			for i in 3:
 				var x := (i - 1) * s * 0.72

@@ -184,7 +184,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_collapse_mode(not collapse_mode)
 		else:
 			sfx.play("lock")  # 스킬을 아직 안 배움
-	elif event.is_action_pressed("interact") and workshop != null and workshop.aim == "intake":
+	elif event.is_action_pressed("interact") and workshop != null and workshop.aim in ["intake", "bin"]:
 		deposit()
 	elif event.is_action_pressed("interact") and aim_state == "debris":
 		pick_debris(aim_pile, aim_item)
@@ -198,6 +198,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_ladder()
 	elif event.is_action_pressed("deposit"):
 		deposit()
+	elif event.is_action_pressed("field_bin") and workshop != null:
+		sfx.play("place" if workshop.place_bin() == "placed" else "lock")
 
 
 # ── 뽑기 ─────────────────────────────────────────────
@@ -262,11 +264,14 @@ func deposit(force := false) -> int:
 	if n == 0:
 		return 0
 	if workshop != null:
-		if not force and not workshop.can_deposit():
+		if force or workshop.can_deposit():
+			workshop.receive(carried)
+		elif workshop.can_bin():  # 현장 수거함 (스킬)
+			workshop.bin_receive(carried)
+		else:
 			sfx.play("lock")
 			warn.emit("far")
 			return 0
-		workshop.receive(carried)
 	deposited += n
 	carried.clear()
 	undo_stack.clear()

@@ -29,8 +29,8 @@ func _run() -> void:
 	var sp0: int = sk.sp
 
 	# 1. 시작 상태
-	check(sk.levels.is_empty() and sp0 >= 36 and d.carry_max == 4 and not sk.collapse and not sk.double_jump,
-		"시작: 배운 스킬 없음, SP %d (살 수 있는 노드 전부 = 36), 들기 %d" % [sp0, d.carry_max])
+	check(sk.levels.is_empty() and sp0 >= 40 and d.carry_max == 4 and not sk.collapse and not sk.double_jump,
+		"시작: 배운 스킬 없음, SP %d (살 수 있는 노드 전부 = 40), 들기 %d" % [sp0, d.carry_max])
 	var buyable := 0
 	var pending := 0
 	for n in sk.nodes:
@@ -38,7 +38,7 @@ func _run() -> void:
 			pending += 1
 		else:
 			buyable += sk.max_level(n["id"]) * sk.cost(n["id"])
-	check(sk.nodes.size() == 23 and pending == 9 and buyable == 36,
+	check(sk.nodes.size() == 24 and pending == 9 and buyable == 40,
 		"트리: 노드 %d개 (5갈래 × 3단 + 최종 3), 준비 중 %d개, 살 수 있는 비용 합 %d SP" % [sk.nodes.size(), pending, buyable])
 
 	# 2. 사기 + 효과
@@ -47,8 +47,9 @@ func _run() -> void:
 		"큰 손 1레벨: SP -1, 들기 4 → %d" % d.carry_max)
 	sk.buy("c_big_hands")
 	check(d.carry_max == 8 and sk.can_buy("c_big_hands") == "max", "큰 손 2레벨: 들기 %d, 최대 레벨" % d.carry_max)
-	check(sk.can_buy("c_armful") == "ok", "한 아름(3단): 2단(자동 분류)이 준비 중이라 건너뛰고, 큰 손을 찍으면 열림")
-	check(sk.can_buy("c_auto_sort") == "pending" and not sk.buy("c_auto_sort"), "자동 분류(4c 시스템 전): 준비 중이라 못 삼")
+	check(sk.can_buy("c_armful") == "prereq", "한 아름(3단): 2단(현장 수거함)을 먼저 (%s)" % sk.can_buy("c_armful"))
+	check(sk.buy("c_field_bin") and sk.can_buy("c_armful") == "ok", "현장 수거함(2단) 배우면 한 아름 열림")
+	check(sk.can_buy("c_auto_sort") == "pending" and not sk.buy("c_auto_sort"), "자동 분류(3단, 내용 미정): 준비 중이라 못 삼")
 	check(sk.can_buy("d_collapse") == "prereq", "통제 붕괴(2단): 해체 1단을 먼저 (%s)" % sk.can_buy("d_collapse"))
 	sk.buy("d_long_arm")
 	check(d.reach_normal == 3.5 and p.reach == 3.5, "긴 팔: 손 닿는 거리 3.0 → %.1f m" % p.reach)

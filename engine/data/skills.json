@@ -6,7 +6,7 @@
  "base": {"pull_repeat": 0.12, "reach": 3.0, "collapse": 0, "collapse_radius": 1.5,
           "carry_max": 4, "throw_speed": 6.0, "walk_speed": 4.0, "climb_speed": 1.6,
           "double_jump": 0, "air_jumps": 1,
-          "wash_batch": 1, "glue_batch": 1, "restore_time_mult": 1.0},
+          "wash_batch": 1, "glue_batch": 1, "restore_time_mult": 1.0, "field_bin": 0},
  "lower_better": ["pull_repeat", "restore_time_mult"],
  "branches": [
   {"id": "dismantle", "name": "해체", "icon": "hammer"},
@@ -38,8 +38,11 @@
    "desc": "한 번에 드는 블록 수", "stat": "carry_max", "values": [6, 8], "unit": "개"},
   {"id": "c_far_throw", "branch": "carry", "tier": 1, "name": "멀리 던지기", "icon": "throw",
    "desc": "던지는 속도", "stat": "throw_speed", "values": [10.0], "unit": "m/s"},
-  {"id": "c_auto_sort", "branch": "carry", "tier": 2, "name": "자동 분류", "icon": "sort", "pending": "4c",
-   "desc": "창고에 넣을 때 종류·색별 자동 정리"},
+  {"id": "c_field_bin", "branch": "carry", "tier": 2, "name": "현장 수거함", "icon": "field_bin",
+   "desc": "부지 앞에 수거함을 놓는다 (B). 넣은 블록은 다 차거나 시간이 되면 작업장 입고함으로 간다. 값 = 담는 수 / 보내는 간격", "stat": "field_bin", "values": [1, 2], "unit": "단계",
+   "labels": ["24개 · 30초", "48개 · 15초"]},
+  {"id": "c_auto_sort", "branch": "carry", "tier": 3, "name": "자동 분류", "icon": "sort", "pending": "미정",
+   "desc": "내용 미정 (입고함 상태별 분류는 기본 기능이 됨)"},
   {"id": "c_armful", "branch": "carry", "tier": 3, "name": "한 아름", "icon": "carry_big", "requires": ["c_big_hands"],
    "desc": "한 번에 드는 블록 수", "stat": "carry_max", "values": [12], "unit": "개"},
 

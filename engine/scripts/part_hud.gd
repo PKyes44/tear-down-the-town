@@ -125,7 +125,7 @@ func _draw() -> void:
 		var strong := _warn_t > 0.0
 		var txt := "붕괴 위험: 이 블록을 빼면 위가 무너집니다. 하늘색 블록부터 빼세요" if strong else "붕괴 위험: 지금은 뺄 수 없는 블록"
 		if strong and _warn_kind == "far":
-			txt = "작업장 입고함 앞에서 넣을 수 있습니다"
+			txt = "작업장 입고함이나 현장 수거함 앞에서 넣을 수 있습니다" if Skills.stat("field_bin") > 0 else "작업장 입고함 앞에서 넣을 수 있습니다"
 		var fs := int(20 * k)
 		var w := _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 70 * k
 		var r := Rect2(Vector2((vs.x - w) * 0.5, vs.y - 120 * k), Vector2(w, 44 * k))

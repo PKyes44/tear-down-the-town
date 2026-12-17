@@ -286,7 +286,11 @@ func _draw_tip() -> void:
 		var lv := Skills.level(id)
 		var mx := Skills.max_level(id)
 		line = n["desc"]
-		if n.has("stat") and n.has("unit"):
+		if n.has("labels"):  # 단계별 설명 (예: 현장 수거함 "24개 · 30초")
+			var lb: Array = n["labels"]
+			var now_l: String = "없음" if lv == 0 else String(lb[lv - 1])
+			line += ("\n지금 %s  →  다음 %s" % [now_l, lb[lv]]) if lv < mx else ("\n지금 %s (최대)" % now_l)
+		elif n.has("stat") and n.has("unit"):
 			var unit: String = n["unit"]
 			var now := _fmt(Skills.node_value(id, lv)) + unit
 			line += ("\n지금 %s  →  다음 %s" % [now, _fmt(Skills.node_value(id, lv + 1)) + unit]) if lv < mx else ("\n지금 %s (최대)" % now)

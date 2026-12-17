@@ -21,7 +21,8 @@ func _enter_tree() -> void:
 	_key("skill_tree", KEY_TAB); _button("skill_tree", JOY_BUTTON_START)
 	_key("debug_add_sp", KEY_F6)
 	_key("collapse_mode", KEY_C); _button("collapse_mode", JOY_BUTTON_RIGHT_SHOULDER)
-	_key("deposit", KEY_G); _button("deposit", JOY_BUTTON_Y)  # 임시 내려놓기 (4c 전까지)
+	_key("deposit", KEY_G); _button("deposit", JOY_BUTTON_Y)  # 입고함·현장 수거함에 넣기
+	_key("field_bin", KEY_B); _button("field_bin", JOY_BUTTON_DPAD_DOWN)  # 현장 수거함 놓기 (스킬)
 	_key("toggle_debug", KEY_F3); _button("toggle_debug", JOY_BUTTON_BACK)
 	_key("undo", KEY_Z, true); _button("undo", JOY_BUTTON_LEFT_SHOULDER)
 

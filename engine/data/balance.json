@@ -1,17 +1,26 @@
 {
- "_note": "초안 (B7 에서 재조정). 시간 단위 초. 통제 붕괴 비율 공식은 CLAUDE.md 2장. t_wash_hold/t_glue_hold = 세척·접착대 한 번 길게 누르는 시간 (4c, 1회 1개 기본). 통제 붕괴 공식의 t_접착은 실제로 t_glue_hold × 손질 숙련 ÷ 일괄 접착 (엔진이 계산, t_glue 는 작업장 없을 때 대체값).",
- "t_dismantle": 0.57,
- "t_collapse_hold": 1.0,
- "t_pickup_debris": 0.25,
- "t_glue": 1.0,
- "t_broken_restore": 6.0,
- "collapse_ratio": 1.2,
- "collapse_radius_m": 1.5,
- "collapse_reach_m": 6.0,
- "collapse_max_bodies": 80,
- "collapse_settle_s": 1.8,
- "carry_max": 4,
- "collapse_settle_max_s": 4.0,
- "t_wash_hold": 0.5,
- "t_glue_hold": 1.0
+  "_note": "초안 (B7 에서 재조정). 시간 단위 초. 통제 붕괴 비율 공식은 CLAUDE.md 2장. t_wash_hold/t_glue_hold = 세척·접착대 한 번 길게 누르는 시간 (4c, 1회 1개 기본). 통제 붕괴 공식의 t_접착은 실제로 t_glue_hold × 손질 숙련 ÷ 일괄 접착 (엔진이 계산, t_glue 는 작업장 없을 때 대체값).",
+  "t_dismantle": 0.57,
+  "t_collapse_hold": 1.0,
+  "t_pickup_debris": 0.25,
+  "t_glue": 1.0,
+  "t_broken_restore": 6.0,
+  "collapse_ratio": 1.2,
+  "collapse_radius_m": 1.5,
+  "collapse_reach_m": 6.0,
+  "collapse_max_bodies": 80,
+  "collapse_settle_s": 1.8,
+  "carry_max": 4,
+  "collapse_settle_max_s": 4.0,
+  "t_wash_hold": 0.5,
+  "t_glue_hold": 1.0,
+  "field_bin_cap": [
+    24,
+    48
+  ],
+  "field_bin_interval": [
+    30.0,
+    15.0
+  ],
+  "_note_field_bin": "현장 수거함 (운반 2단계 스킬, 2026-12-17 사용자 OK): Lv별 담는 수 / 첫 블록부터 보내기까지 초. 다 차면 바로 보냄."
 }
