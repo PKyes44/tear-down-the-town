@@ -52,13 +52,12 @@ func _draw_cross() -> void:
 		_cross.draw_arc(c, 16, -PI / 2, -PI / 2 + TAU * _hold, 40, red, 4.0, true)
 	if not _preview.get("ok", false):
 		return
-	# 미리보기: 블록 수 / 금 간 블록 수 / 추가 시간 (아이콘 + 숫자)
+	# 미리보기: 블록 수 / 금 간 블록 수 (아이콘 + 숫자). 추가 시간은 표시하지 않는다 (2026-12-17 사용자 결정)
 	var font := ThemeDB.fallback_font
 	var p := c + Vector2(30, 34)
 	var rows := [
 		["block", str(_preview["n"])],
 		["crack", str(int(_preview["cracked"]) + int(_preview["broken"]))],
-		["clock", "+%ds" % int(round(float(_preview["extra_s"])))],
 	]
 	for i in rows.size():
 		var o := p + Vector2(0, i * 28)

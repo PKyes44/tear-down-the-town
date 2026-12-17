@@ -43,6 +43,6 @@ godot --path engine --script res://tests/shot.gd -- <폴더>          # 스크�
 - `scripts/dismantle.gd` 해체 규칙: 조준 상태 흰/노랑/빨강, 붕괴 예측, 먼저 뺄 블록 힌트, 되돌리기
 - `scripts/skills.gd` 스킬 상태 autoload (더블점프)
 - `scripts/debris_pile.gd` 통제 붕괴로 바닥에 떨어진 블록 더미 (MultiMesh + 회전 박스 충돌)
-- `scripts/held_stack.gd` 화면 아래 장갑 손 + 든 블록 더미 (최근 5개, 한도 20)
+- `scripts/held_stack.gd` 화면 오른쪽 아래 오른손 + 든 블록 (한도 4)
 - `scripts/brick_overlay.gd` + `shaders/overlay.gdshader` 하이라이트 겹그림 (흔들림)
 - `scripts/sfx.gd` 코드로 합성한 임시 효과음

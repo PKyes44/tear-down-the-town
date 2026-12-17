@@ -99,7 +99,9 @@ func _run() -> void:
 		pass
 	check(s.blocks.has(risky_id) and s.is_risky(risky_id), "되돌리기로 원래대로")
 
-	# 4. 되돌리기는 최근 10개까지
+	# 4. 되돌리기는 최근 10개까지 (들기 한도와 따로 보려고 잠시 한도를 올린다)
+	var cm0: int = d.carry_max
+	d.carry_max = 20
 	var pulled: Array[int] = []
 	for i in 12:
 		var cand := -1
@@ -112,6 +114,7 @@ func _run() -> void:
 	var n_undo := 0
 	while d.undo():
 		n_undo += 1
+	d.carry_max = cm0
 	check(n_undo == 10 and d.carried.size() == 2, "되돌리기 한도: %d번 되돌림, 남은 뽑은 블록 %d개" % [n_undo, d.carried.size()])
 
 	# 4b. 들기 한도: 가득 차면 "full", 내려놓으면 다시 뽑힌다. 손 더미는 최대 8개까지 보인다
@@ -127,7 +130,7 @@ func _run() -> void:
 		res_full = d.try_pull(f, cand2)
 		if res_full == "full":
 			break
-	check(res_full == "full" and d.carried.size() == d.carry_max and d.held.shown_count() == 5,
+	check(res_full == "full" and d.carried.size() == d.carry_max and d.held.shown_count() == mini(d.carry_max, 4),
 		"들기 한도: %d개에서 %s, 손에 보이는 블록 %d개" % [d.carried.size(), res_full, d.held.shown_count()])
 	var dn: int = d.deposit()
 	check(dn == d.carry_max and d.carried.is_empty() and d.held.shown_count() == 0 and not d.undo(),

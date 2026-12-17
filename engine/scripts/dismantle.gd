@@ -20,7 +20,7 @@ signal full     ## 손이 가득 차서 못 뽑음 (HUD 깜빡임)
 signal collapse_changed  ## 붕괴 모드·미리보기·누르는 진행도가 바뀜 (HUD)
 
 const UNDO_MAX := 10
-const CARRY_MAX := 20  ## 한 번에 들 수 있는 블록 수 (MVP 4c 바구니 20개와 같음, 스킬로 늘릴 여지)
+const CARRY_MAX := 4  ## 한 번에 들 수 있는 블록 수 (2026-12-17 사용자 결정 4개, balance.json carry_max, 스킬로 늘릴 여지)
 const BALANCE := "res://data/balance.json"
 const REACH_NORMAL := 3.0
 const PULL_REPEAT := 0.12
