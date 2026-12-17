@@ -25,12 +25,12 @@ func _run() -> void:
 	var p: CharacterBody3D = main.player
 	var tree: CanvasLayer = main.skill_tree
 	check(sk.sp == 0, "시작 SP 0 (SP 는 철거 부위를 다 뜯어서 받음)")
-	sk.add_sp(30)  # 시험용 (F6 과 같음)
+	sk.add_sp(40)  # 시험용 (F6 과 같음)
 	var sp0: int = sk.sp
 
 	# 1. 시작 상태
-	check(sk.levels.is_empty() and sp0 >= 26 and d.carry_max == 4 and not sk.collapse and not sk.double_jump,
-		"시작: 배운 스킬 없음, SP %d (살 수 있는 노드 전부 = 26), 들기 %d" % [sp0, d.carry_max])
+	check(sk.levels.is_empty() and sp0 >= 36 and d.carry_max == 4 and not sk.collapse and not sk.double_jump,
+		"시작: 배운 스킬 없음, SP %d (살 수 있는 노드 전부 = 36), 들기 %d" % [sp0, d.carry_max])
 	var buyable := 0
 	var pending := 0
 	for n in sk.nodes:
@@ -38,7 +38,7 @@ func _run() -> void:
 			pending += 1
 		else:
 			buyable += sk.max_level(n["id"]) * sk.cost(n["id"])
-	check(sk.nodes.size() == 23 and pending == 12 and buyable == 26,
+	check(sk.nodes.size() == 23 and pending == 9 and buyable == 36,
 		"트리: 노드 %d개 (5갈래 × 3단 + 최종 3), 준비 중 %d개, 살 수 있는 비용 합 %d SP" % [sk.nodes.size(), pending, buyable])
 
 	# 2. 사기 + 효과
@@ -95,6 +95,9 @@ func _run() -> void:
 		"들고 있는 7개는 그대로, 한도 %d 라 더 못 듦" % d.carry_max)
 
 	# 6. 스킬창 열기 / 닫기: 게임 멈춤
+	p.global_position = main.workshop.global_position + Vector3(0, 0.1, 0.5)  # 초기화는 작업장 안에서만
+	await physics_frame
+	await process_frame
 	var ev := InputEventAction.new()
 	ev.action = "skill_tree"
 	ev.pressed = true

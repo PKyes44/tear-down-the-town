@@ -53,9 +53,12 @@ func setup(p: CharacterBody3D, d: Node) -> void:
 	d.part_completed.connect(_on_part_completed)
 
 
+var _warn_kind := "risky"
+
+
 func _on_warn(kind: String) -> void:
-	if kind == "risky":
-		_warn_t = 1.8
+	_warn_kind = kind
+	_warn_t = 1.8
 
 
 func _on_part_completed(f: BrickField, pi: int, sp: int) -> void:
@@ -121,6 +124,8 @@ func _draw() -> void:
 	if _warn_t > 0.0 or aiming_risky:
 		var strong := _warn_t > 0.0
 		var txt := "붕괴 위험: 이 블록을 빼면 위가 무너집니다. 하늘색 블록부터 빼세요" if strong else "붕괴 위험: 지금은 뺄 수 없는 블록"
+		if strong and _warn_kind == "far":
+			txt = "작업장 입고함 앞에서 넣을 수 있습니다"
 		var fs := int(20 * k)
 		var w := _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 70 * k
 		var r := Rect2(Vector2((vs.x - w) * 0.5, vs.y - 120 * k), Vector2(w, 44 * k))
@@ -131,6 +136,13 @@ func _draw() -> void:
 		_canvas.draw_colored_polygon(PackedVector2Array([ic + Vector2(0, -12) * k, ic + Vector2(12, 10) * k, ic + Vector2(-12, 10) * k]), C_RED)
 		_canvas.draw_string(_font, ic + Vector2(-2, 7) * k, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k), Color.WHITE)
 		_canvas.draw_string(_font, r.position + Vector2(50 * k, r.size.y * 0.5 + 7 * k), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(C_TEXT, a))
+	# 작업장 길게 누르기 진행 (십자선 둘레)
+	var ws: Workshop = dismantle.workshop
+	if ws != null and ws.hold > 0.0:
+		var c := vs * 0.5
+		var col := Color(0.55, 0.8, 1.0) if ws.aim == "wash" else C_GOLD
+		_canvas.draw_arc(c, 18 * k, 0, TAU, 40, Color(col, 0.3), 3.0 * k, true)
+		_canvas.draw_arc(c, 18 * k, -PI / 2, -PI / 2 + TAU * ws.hold, 40, col, 4.0 * k, true)
 	# 부위 완료 알림
 	if _toast_t > 0.0:
 		var a := clampf(_toast_t / 0.5, 0.0, 1.0)

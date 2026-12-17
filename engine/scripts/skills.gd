@@ -21,6 +21,7 @@ var levels: Dictionary = {}    ## id -> 산 레벨
 var sp := 0                    ## 남은 SP
 var earned := 0                ## 받은 SP 합계 (초기화하면 sp = earned)
 var plots_done := 0            ## 완성한 부지 수 (4e 에서 갱신)
+var reset_allowed := true      ## 초기화는 작업장 안에서만 (Workshop 이 매 프레임 갱신)
 
 
 func _ready() -> void:

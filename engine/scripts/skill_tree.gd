@@ -168,6 +168,10 @@ func _on_card_pressed(id: String) -> void:
 
 
 func _on_reset() -> void:
+	if not Skills.reset_allowed:
+		_play("lock")
+		_show_detail("_reset")
+		return
 	Skills.reset()
 	_play("undo")
 	_show_detail("_reset")
@@ -179,6 +183,7 @@ func _play(s: String) -> void:
 
 
 func _refresh() -> void:
+	reset_btn.disabled = not Skills.reset_allowed
 	for id in cards:
 		cards[id].queue_redraw()
 	board.queue_redraw()
@@ -269,6 +274,9 @@ func _draw_tip() -> void:
 		icon = "reset"
 		title = "초기화 (무료)"
 		line = "찍은 스킬을 모두 지우고 쓴 SP %d 을(를) 돌려받습니다" % Skills.spent()
+		if not Skills.reset_allowed:
+			msg = "작업장 안에서만 초기화할 수 있음"
+			col = C_RED
 	else:
 		var id: String = _detail_id
 		var n: Dictionary = Skills.by_id[id]

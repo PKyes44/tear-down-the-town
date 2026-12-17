@@ -21,6 +21,7 @@ var aim_id := -1
 var aim_pile: DebrisPile = null
 var aim_item := -1
 var aim_point := Vector3.ZERO  ## 조준 레이가 닿은 점
+var aim_rid := RID()           ## 조준 레이가 닿은 몸 (작업장 작업대 구분용)
 var ladder: Ladder = null        ## 오르는 중인 사다리 (영역 안에 있을 때)
 var _ladder_cooldown := 0.0      ## 점프로 내린 직후 다시 붙지 않게
 @export var climb_speed := 1.6   ## m/s
@@ -232,6 +233,7 @@ func update_aim() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var f: BrickField = null
 	var id := -1
+	aim_rid = hit["rid"] if hit else RID()
 	if hit:
 		aim_point = hit["position"]
 	var pile: DebrisPile = null

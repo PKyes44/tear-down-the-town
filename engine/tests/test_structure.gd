@@ -54,6 +54,24 @@ func _initialize() -> void:
 			if not _same(_idset(s.blocks_above(int(key))), _idset(snap["above"][key])):
 				ab_ok = false
 		check(ab_ok, "k=%d 위 칸 블록 %d건 일치" % [snap["k"], snap["above"].size()])
+	# 받침 기준 (2026-12-17): 무작위로 뜯는 도중에도 "먼저 뺄 블록"(하늘색)은 늘 위험 블록보다 위층
+	var s3 := BrickStructure.new(old["blocks"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var below := 0
+	var checked := 0
+	for step in 300:
+		var r := s3.risky()
+		var rk := r.keys()
+		for j in mini(4, rk.size()):
+			var x: int = rk[rng.randi() % rk.size()]
+			for h in s3.hint_for_risky(x):
+				checked += 1
+				if s3.layer(h) <= s3.layer(x):
+					below += 1
+		var free: Array = s3.blocks.keys().filter(func(i): return not r.has(i))
+		s3.remove_block(free[rng.randi() % free.size()])
+	check(below == 0 and checked > 0, "무작위 해체 300번 중 하늘색 힌트 %d개 모두 위층 (아래·같은 층 %d)" % [checked, below])
 	var s2 := BrickStructure.new(old["blocks"])
 	var t1 := Time.get_ticks_msec()
 	var res := s2.safe_order()

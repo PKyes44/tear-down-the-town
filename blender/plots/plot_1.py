@@ -188,7 +188,7 @@ def build_old(new_steps):
     box = (X0, Y0, X1, Y1)
     aging.ruin(g, p, box, (FW, FD))
     drop_hanging(g)
-    move_to_hanging(g, box, rnd)
+    # move_to_hanging 삭제 (2026-12-17): 지지대가 없어졌고, 받침 기준 판정에서는 매달린 블록이 버티지 못한다
     # 사라진 블록이 있으면 마당에 떨어진 채로 되돌려 놓는다
     missing = [orig[i] for i in orig if i not in g.blocks]
     failed = aging.place_fallen(g, missing, box, (FW, FD), rnd, max_layer=5)

@@ -6,7 +6,7 @@ extends Node
 ## - 뽑기: interact. 누르고 있으면 뽑기 가능한 블록을 PULL_REPEAT 초마다 연속으로 뽑는다
 ## - 잠김 피드백: 흔들림 + 소리 + 먼저 뺄 블록(하늘색) 표시
 ## - 들기 한도: carry_max 개. 가득 차면 뽑기가 막힌다 (손 흔들림 + 소리)
-## - 내려놓기(임시): deposit 키로 든 블록을 창고로 보낸다. 4c 에서 바구니·창고 동선으로 바꾼다
+## - 내려놓기: 작업장 입고함 앞에서 deposit 키(또는 입고함 클릭)로 든 블록을 넣는다 (직접 운반)
 ## - 되돌리기: undo 키, 최근 UNDO_MAX 개 뽑기
 ## - 통제 붕괴 (2026-12-17 MVP, 해체 갈래 스킬로 해금: Skills.collapse): collapse_mode 키로 모드를 켜면 조준만 해도 덩어리(빨강 흔들림)와
 ##   예상 손상이 보인다. interact 를 t_collapse_hold 초 누르면 무너져 물리로 떨어지고 (벽에 걸리면
@@ -44,7 +44,8 @@ var sfx: Node
 
 var carried: Array = []          ## 손에 든 블록 (화면 아래 held_stack 이 보여줌)
 var carry_max := CARRY_MAX
-var deposited := 0               ## 임시 창고로 보낸 블록 수 (4c 전까지)
+var deposited := 0               ## 작업장 입고함에 넣은 블록 수
+var workshop: Workshop = null     ## main 이 연결. 없으면 (테스트) 어디서나 내려놓기
 var held: Node3D                 ## held_stack.gd
 var debris: DebrisPile
 var ladder: Ladder
@@ -183,6 +184,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_collapse_mode(not collapse_mode)
 		else:
 			sfx.play("lock")  # 스킬을 아직 안 배움
+	elif event.is_action_pressed("interact") and workshop != null and workshop.aim == "intake":
+		deposit()
 	elif event.is_action_pressed("interact") and aim_state == "debris":
 		pick_debris(aim_pile, aim_item)
 	elif event.is_action_pressed("interact") and aim_state != "collapse" and aim_field != null and aim_id >= 0:
@@ -252,12 +255,18 @@ func is_full() -> bool:
 	return carried.size() >= carry_max
 
 
-func deposit() -> int:
-	## 임시: 든 블록을 창고로 보낸다 (4c 에서 작업장 창고에 가서 내려놓는 동작으로 바뀐다).
-	## 내려놓은 블록은 되돌리기로 다시 꺼내지 않는다.
+func deposit(force := false) -> int:
+	## 든 블록을 작업장 입고함에 넣는다 (직접 날라야 함, 2026-12-17 사용자 결정).
+	## 입고함 근처가 아니면 못 넣는다 (force = 테스트). 넣은 블록은 되돌리기로 다시 꺼내지 않는다.
 	var n := carried.size()
 	if n == 0:
 		return 0
+	if workshop != null:
+		if not force and not workshop.can_deposit():
+			sfx.play("lock")
+			warn.emit("far")
+			return 0
+		workshop.receive(carried)
 	deposited += n
 	carried.clear()
 	undo_stack.clear()
@@ -443,7 +452,8 @@ func collapse_damage(n: int) -> Dictionary:
 	var t_free := float(bal["t_collapse_hold"]) + n * float(bal["t_pickup_debris"])
 	var need := maxf(0.0, float(bal["collapse_ratio"]) * t_normal - t_free)
 	var broken := mini(n, int(floor(need * 0.25 / float(bal["t_broken_restore"]))))
-	var cracked := mini(n - broken, int(floor(need * 0.75 / float(bal["t_glue"]))))
+	var t_glue: float = workshop.effective_t_glue() if workshop != null else float(bal["t_glue"])
+	var cracked := mini(n - broken, int(floor(need * 0.75 / t_glue)))
 	return {"n": n, "cracked": cracked, "broken": broken,
 		"extra_s": (float(bal["collapse_ratio"]) - 1.0) * t_normal}
 

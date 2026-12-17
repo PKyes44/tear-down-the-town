@@ -127,7 +127,7 @@ func _run() -> void:
 			break
 	check(res_full == "full" and d.carried.size() == d.carry_max and d.held.shown_count() == mini(d.carry_max, 4),
 		"들기 한도: %d개에서 %s, 손에 보이는 블록 %d개" % [d.carried.size(), res_full, d.held.shown_count()])
-	var dn: int = d.deposit()
+	var dn: int = d.deposit(true)
 	check(dn == d.carry_max and d.carried.is_empty() and d.held.shown_count() == 0 and not d.undo(),
 		"내려놓기: %d개 창고로, 손 비움, 되돌리기 없음" % dn)
 
@@ -172,7 +172,7 @@ func _run() -> void:
 		if cand < 0:
 			break
 		if d.try_pull(f, cand) == "full":
-			d.deposit()
+			d.deposit(true)
 			continue
 		steps += 1
 	check(s.blocks.is_empty() and d.deposited + d.carried.size() == f.blocks.size(),

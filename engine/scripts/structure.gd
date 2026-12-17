@@ -2,9 +2,10 @@ class_name BrickStructure
 extends RefCounted
 ## 구조 판정. blender/lib/structure.py 를 그대로 옮겼다 (같은 규칙, tests/test_4b.gd 가 Python 결과와 비교).
 ##
-## 1. 접촉: 블록 A(층 L)의 아랫면 접촉 칸과 블록 B(층 L-1)의 윗면 접촉 칸이 겹치면 A-B 연결 (양방향).
-## 2. 접지: 층 0 블록은 바닥(GROUND)과 연결. (지지대는 2026-12-17 게임에서 삭제)
-## 3. 위험 블록 = 바닥 노드를 포함한 연결 그래프의 단절점. 빼면 다른 블록이 바닥과 끊긴다.
+## 1. 접촉: 블록 A(층 L)의 아랫면 접촉 칸과 블록 B(층 L-1)의 윗면 접촉 칸이 겹치면 A 는 B 위에 얹힘.
+## 2. 접지: 층 0 블록은 바닥(GROUND)이 받침. (지지대는 2026-12-17 게임에서 삭제)
+## 3. 안정 = 아래로만 내려가는 받침 경로로 바닥에 닿음 (2026-12-17 변경: 위에 매달린 블록은 버티지 못함).
+##    위험 블록 = 받침 DAG 의 지배자(dominator). 빼면 위쪽 블록이 받침을 잃는다. 무너지는 블록은 늘 위층.
 ## 4. 뽑기 가능 = 위험 블록이 아니다 (2026-12-17 규칙 B). 위에 얹혀 있어도 아무것도 무너지지 않으면 뽑힌다.
 ##    이전 규칙(윗칸이 비어야 뽑기)은 is_top_free 로 남겨 둔다 (정보용).
 ##    위험 블록은 무너질 블록 중 위험하지 않은 것부터 빼면 풀린다 (그런 블록은 항상 있다).
@@ -120,15 +121,21 @@ func _adjacency() -> Dictionary:
 	return _adj
 
 
+func _lyr(id: int) -> int:
+	return -1 if id == GROUND else pos_of(blocks[id]).z
+
+
 func _reach_from_ground(adj: Dictionary, removed: int = -999) -> Dictionary:
+	## 바닥에서 위로만 (받침 경로)
 	var seen := {GROUND: true}
 	var q: Array[int] = [GROUND]
 	var head := 0
 	while head < q.size():
 		var u := q[head]
 		head += 1
+		var lu := _lyr(u)
 		for v in adj[u]:
-			if not seen.has(v) and v != removed:
+			if not seen.has(v) and v != removed and _lyr(v) == lu + 1:
 				seen[v] = true
 				q.append(v)
 	seen.erase(GROUND)
@@ -151,7 +158,7 @@ func is_stable() -> bool:
 func risky() -> Dictionary:
 	## 위험 블록 집합 (id -> true). 바뀐 게 없으면 캐시.
 	if _dirty:
-		_risky_cache = _articulation_points(_adjacency())
+		_risky_cache = _dominator_risky()
 		_dirty = false
 	return _risky_cache
 
@@ -160,7 +167,43 @@ func is_risky(id: int) -> bool:
 	return risky().has(id)
 
 
+func _dominator_risky() -> Dictionary:
+	## 받침 DAG 의 직접 지배자를 층 순서로 구한다. 다른 블록의 직접 지배자 = 위험 블록.
+	var ids := blocks.keys()
+	ids.sort_custom(func(a, b): return pos_of(blocks[a]).z < pos_of(blocks[b]).z)
+	var idom := {GROUND: GROUND}
+	var depth := {GROUND: 0}
+	var out := {}
+	for v in ids:
+		var lv := pos_of(blocks[v]).z
+		var d := -999
+		for u in _adj[v]:
+			if not idom.has(u) or _lyr(u) != lv - 1:
+				continue
+			d = u if d == -999 else _lca(d, u, idom, depth)
+		if d == -999:
+			continue  # 받침 없음
+		idom[v] = d
+		depth[v] = int(depth[d]) + 1
+		if d != GROUND:
+			out[d] = true
+	return out
+
+
+static func _lca(a: int, b: int, idom: Dictionary, depth: Dictionary) -> int:
+	while a != b:
+		while int(depth[a]) > int(depth[b]):
+			a = idom[a]
+		while int(depth[b]) > int(depth[a]):
+			b = idom[b]
+		if a != b:
+			a = idom[a]
+			b = idom[b]
+	return a
+
+
 func _articulation_points(adj: Dictionary) -> Dictionary:
+	## (예전 양방향 모델, 쓰지 않음)
 	## 반복형 Tarjan, 바닥 노드에서 출발 (structure.py 와 같은 절차).
 	var disc := {GROUND: 0}
 	var low := {GROUND: 0}
@@ -217,8 +260,9 @@ func collapse_set_multi(ids: Array) -> Array[int]:
 	while head < q.size():
 		var u := q[head]
 		head += 1
+		var lu := _lyr(u)
 		for v in _adj[u]:
-			if not seen.has(v) and not removed.has(v):
+			if not seen.has(v) and not removed.has(v) and _lyr(v) == lu + 1:
 				seen[v] = true
 				q.append(v)
 	var out: Array[int] = []

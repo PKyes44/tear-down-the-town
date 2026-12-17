@@ -3,12 +3,13 @@
 판정 모델 (엔진 E2 와 반드시 같은 로직을 쓴다)
 ------------------------------------------------
 1. 접촉: 블록 A(layer L) 의 아랫면 접촉 칸과 블록 B(layer L-1) 의 윗면 접촉 칸이
-   한 칸이라도 겹치면 A-B 는 연결된다. 장난감 블록처럼 위아래로 맞물리므로
-   연결은 양방향이다 (아래 블록이 위 블록에 "매달릴" 수 있다).
-2. 접지: layer 0 블록은 바닥과 연결된다. 임시 지지대가 받치는 블록도 바닥과 연결된다.
-3. 안정: 모든 블록이 연결 그래프에서 바닥까지 경로를 가진다.
-4. 위험 블록(risky): 빼면 다른 블록이 바닥과 끊기는 블록
-   = 바닥 노드를 포함한 그래프의 단절점(articulation point). O(V+E) 한 번에 구한다.
+   한 칸이라도 겹치면 A 는 B 위에 "얹혀" 있다 (B 가 A 를 받친다).
+2. 접지: layer 0 블록은 바닥이 받친다.
+3. 안정 (2026-12-17 변경, 아래 받침 기준): 모든 블록이 "아래로만 내려가는" 받침 경로로 바닥에 닿는다.
+   위 블록에 매달린 블록은 버티지 못한다 (이전: 양방향 연결이라 매달림 허용 → 위험 블록의
+   "먼저 뺄 블록" 힌트가 아래쪽에 뜨는 문제를 사용자가 짚음).
+4. 위험 블록(risky): 빼면 다른 블록이 받침을 잃는 블록 = 받침 그래프(바닥 → 위)의 지배자(dominator).
+   층 순서로 직접 지배자를 한 번에 구한다 (DAG).
 5. 뽑기 가능(pullable) = 위험 블록이 아니다 (2026-12-17 규칙 B, 사용자 결정).
    위에 블록이 얹혀 있어도, 엇갈려 물린 옆 블록이 버텨서 아무것도 무너지지 않으면 뽑힌다.
    위험 블록은 무너질 블록을 지지대로 받치면 위험이 풀려 뽑을 수 있다.
@@ -68,21 +69,32 @@ def compute_supported_by(g: Grid) -> dict[int, list[int]]:
     return out
 
 
-def _reach_from_ground(adj: dict[int, set[int]], removed: set[int] = frozenset()) -> set[int]:
+def _layers(g: Grid) -> dict[int, int]:
+    d = {bid: b.layer for bid, b in g.blocks.items()}
+    d[GROUND] = -1
+    return d
+
+
+def _reach_from_ground(adj: dict[int, set[int]], removed: set[int] = frozenset(),
+                       layer: dict[int, int] | None = None) -> set[int]:
+    """바닥에서 위로만 올라가며 닿는 블록 (받침 경로). layer 없으면 양방향 (예전 모델, 쓰지 않음)."""
     seen = {GROUND}
     q = deque([GROUND])
     while q:
         u = q.popleft()
         for v in adj[u]:
-            if v not in seen and v not in removed:
-                seen.add(v); q.append(v)
+            if v in seen or v in removed:
+                continue
+            if layer is not None and layer[v] != layer[u] + 1:
+                continue  # 아래로 내려가는 연결(매달림)은 받침이 아니다
+            seen.add(v); q.append(v)
     seen.discard(GROUND)
     return seen
 
 
 def unstable_blocks(g: Grid) -> list[int]:
-    """바닥까지 경로가 없는 블록 (떠 있는 블록)."""
-    reach = _reach_from_ground(build_graph(g))
+    """받침 경로로 바닥에 닿지 않는 블록 (떠 있거나 매달린 블록)."""
+    reach = _reach_from_ground(build_graph(g), layer=_layers(g))
     return sorted(set(g.blocks) - reach)
 
 
@@ -125,18 +137,46 @@ def _articulation_points(adj: dict[int, set[int]]) -> set[int]:
     return aps
 
 
+def dominators(adj: dict[int, set[int]], layer: dict[int, int]) -> dict[int, int]:
+    """받침 DAG 의 직접 지배자. 층 순서로 처리: idom(v) = 받치는 블록들의 idom 트리 공통 조상."""
+    idom = {GROUND: GROUND}
+    depth = {GROUND: 0}
+
+    def lca(a: int, b: int) -> int:
+        while a != b:
+            while depth[a] > depth[b]:
+                a = idom[a]
+            while depth[b] > depth[a]:
+                b = idom[b]
+            if a != b:
+                a = idom[a]; b = idom[b]
+        return a
+
+    for v in sorted((n for n in adj if n != GROUND), key=lambda n: layer[n]):
+        preds = [u for u in adj[v] if u in idom and layer[u] == layer[v] - 1]
+        if not preds:
+            continue  # 받침 없음 (불안정)
+        d = preds[0]
+        for u in preds[1:]:
+            d = lca(d, u)
+        idom[v] = d
+        depth[v] = depth[d] + 1
+    return idom
+
+
 def risky_blocks(g: Grid) -> set[int]:
     """빼면 다른 블록이 무너지는 블록 (엔진의 붕괴 예측선과 같은 로직).
 
-    의사코드: 바닥 노드를 포함한 연결 그래프의 단절점. 바닥 노드 자신은 제외.
+    의사코드: 받침 DAG 에서 다른 블록의 직접 지배자인 블록. 바닥 노드 자신은 제외.
     """
-    return _articulation_points(build_graph(g))
+    idom = dominators(build_graph(g), _layers(g))
+    return {d for v, d in idom.items() if v != GROUND and d != GROUND}
 
 
 def collapse_set(g: Grid, removed_id: int) -> set[int]:
-    """removed_id 를 빼면 무너지는 블록 집합 (removed_id 자신 제외)."""
+    """removed_id 를 빼면 무너지는 블록 집합 (removed_id 자신 제외). 늘 removed_id 보다 위층."""
     adj = build_graph(g)
-    reach = _reach_from_ground(adj, {removed_id})
+    reach = _reach_from_ground(adj, {removed_id}, _layers(g))
     return set(g.blocks) - reach - {removed_id}
 
 

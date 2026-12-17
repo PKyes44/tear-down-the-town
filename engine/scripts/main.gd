@@ -14,6 +14,7 @@ var dismantle: Node
 var debris: DebrisPile
 var skill_tree: CanvasLayer
 var part_hud: CanvasLayer
+var workshop: Workshop
 
 
 func _ready() -> void:
@@ -58,6 +59,13 @@ func _ready() -> void:
 	dismantle.full.connect(hud.flash_full)
 	dismantle.collapse_changed.connect(func(): hud.set_collapse(dismantle.collapse_mode, dismantle.preview, dismantle.hold))
 	_on_dismantle_changed()
+	workshop = Workshop.new()
+	workshop.name = "Workshop"
+	var wp: Array = town.get("workshop_m", [6.5, 0, 11])
+	workshop.position = Vector3(wp[0], wp[1], wp[2])
+	add_child(workshop)
+	workshop.setup(player, dismantle.bal, sfx)
+	dismantle.workshop = workshop
 	part_hud = preload("res://scripts/part_hud.gd").new()
 	part_hud.name = "PartHud"
 	add_child(part_hud)
@@ -68,6 +76,7 @@ func _ready() -> void:
 	skill_tree.name = "SkillTree"
 	skill_tree.sfx = sfx
 	add_child(skill_tree)
+	workshop.board_pressed.connect(func(): skill_tree.set_open(true))
 	skill_tree.opened_changed.connect(func(o): part_hud.visible = not o; part_hud.guide.visible = not o)
 
 
