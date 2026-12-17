@@ -367,6 +367,7 @@ func _load_model() -> void:
 	add_child(m)
 	for n in _placeholders:
 		n.visible = false
+	_apply_prop_shader(m)
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MODEL_COL))
 	for b in meta.get("boxes", []):
 		var c: Array = b["center"]
@@ -375,9 +376,29 @@ func _load_model() -> void:
 	var lights: Dictionary = meta.get("lights", {})
 	if lights.has("forge"):
 		var f: Array = lights["forge"]
-		_light(Vector3(f[0], f[1], f[2]), Color(1.0, 0.55, 0.25), 1.6, 3.5)
+		_light(Vector3(f[0], f[1], f[2]), Color(1.0, 0.55, 0.25), 1.1, 3.5)
 	for l in lights.get("lanterns", []):
 		_light(Vector3(l[0], l[1], l[2]), Color(1.0, 0.82, 0.55), 0.9, 4.0)
+
+
+const PROP_SHADER := preload("res://shaders/prop.gdshader")
+## 모델 재질 이름 → prop.gdshader kind (0 나무, 1 쇠, 2 돌, 3 너와, 4 구리, 5 가죽, 6 코르크, 7 물, 8 숯불). 없는 이름은 원래 재질 유지
+const PROP_KIND := {"wood": 0, "wood_light": 0, "wood_dark": 0, "shingle": 3, "shingle_dk": 3,
+	"stone": 2, "stone_dark": 2, "soot": 2, "iron": 1, "copper": 4, "leather": 5, "cork": 6, "water": 7, "ember": 8}
+
+
+func _apply_prop_shader(root: Node) -> void:
+	## 단색 재질 → 절차적 질감 (나뭇결·망치 자국·녹·돌 알갱이). 메쉬 UV 의 부품 로컬 좌표를 씀
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var key := String(mi.name).trim_prefix("WS_")
+		if not PROP_KIND.has(key):
+			continue
+		var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
+		var sm := ShaderMaterial.new()
+		sm.shader = PROP_SHADER
+		sm.set_shader_parameter("kind", PROP_KIND[key])
+		sm.set_shader_parameter("albedo", src.albedo_color if src else Color(0.5, 0.5, 0.5))
+		(mi as MeshInstance3D).material_override = sm
 
 
 func _light(pos: Vector3, c: Color, energy: float, rng: float) -> void:

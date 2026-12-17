@@ -39,7 +39,7 @@ MATS = {
     "stone":      ((0.53, 0.51, 0.48), 0.95, 0.0, 0.0),
     "stone_dark": ((0.37, 0.35, 0.33), 0.95, 0.0, 0.0),
     "soot":       ((0.10, 0.09, 0.09), 0.9, 0.0, 0.0),
-    "iron":       ((0.17, 0.17, 0.18), 0.5, 0.8, 0.0),
+    "iron":       ((0.30, 0.30, 0.32), 0.5, 0.8, 0.0),
     "copper":     ((0.70, 0.42, 0.24), 0.4, 0.8, 0.0),
     "leather":    ((0.38, 0.21, 0.11), 0.7, 0.0, 0.0),
     "cork":       ((0.71, 0.53, 0.34), 0.95, 0.0, 0.0),
@@ -67,16 +67,39 @@ def rot(axis: str, ang: float) -> Matrix:
     return Matrix.Rotation(ang, 4, axis.upper())
 
 
+def _local_uv(bm, verts, M_noscale: Matrix, size):
+    """부품 로컬 좌표(m)를 UV 에 굽는다 → 엔진 셰이더가 나뭇결·망치 자국을 부품 방향대로 그림.
+    UV0 = (긴 축 좌표, 부품 seed), UV1 = (나머지 두 축 좌표). 크기 순으로 축 정렬."""
+    uv0 = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.new("UVMap")
+    uv1 = bm.loops.layers.uv.get("UV2") or bm.loops.layers.uv.new("UV2")
+    order = sorted(range(3), key=lambda i: -size[i])
+    seed = rng.random()
+    inv = M_noscale.inverted()
+    vs = set(verts)
+    faces = {f for v in verts for f in v.link_faces if all(x in vs for x in f.verts)}
+    for f in faces:
+        for lo in f.loops:
+            lc = inv @ lo.vert.co
+            lo[uv0].uv = (lc[order[0]], seed)
+            lo[uv1].uv = (lc[order[1]], lc[order[2]])
+
+
 def box(mat, c, s, r: Matrix | None = None):
-    M = G2B @ Matrix.Translation(Vector(c)) @ (r or Matrix.Identity(4)) @ Matrix.Diagonal((s[0], s[1], s[2], 1.0))
-    bmesh.ops.create_cube(bm_for(mat), size=1.0, matrix=M)
+    Mn = G2B @ Matrix.Translation(Vector(c)) @ (r or Matrix.Identity(4))
+    M = Mn @ Matrix.Diagonal((s[0], s[1], s[2], 1.0))
+    bm = bm_for(mat)
+    res = bmesh.ops.create_cube(bm, size=1.0, matrix=M)
+    _local_uv(bm, res["verts"], Mn, s)
 
 
 def cyl(mat, c, r1, h, r2=None, seg=10, r: Matrix | None = None):
     """세로(Godot y) 원기둥/원뿔. c = 가운데. r 로 더 돌릴 수 있음."""
-    M = G2B @ Matrix.Translation(Vector(c)) @ (r or Matrix.Identity(4)) @ rot("x", -math.pi / 2)
-    bmesh.ops.create_cone(bm_for(mat), cap_ends=True, segments=seg, radius1=r1,
-                          radius2=r1 if r2 is None else r2, depth=h, matrix=M)
+    Mn = G2B @ Matrix.Translation(Vector(c)) @ (r or Matrix.Identity(4)) @ rot("x", -math.pi / 2)
+    bm = bm_for(mat)
+    res = bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r1,
+                                radius2=r1 if r2 is None else r2, depth=h, matrix=Mn)
+    d = 2 * max(r1, r2 or r1)
+    _local_uv(bm, res["verts"], Mn, (d, d * 0.99, h))
 
 
 def col(name, c, s):
@@ -265,7 +288,7 @@ def forge():
     for dx in (-0.42, 0.42):
         box("iron", (cx + dx, 1.12, cz + 0.32), (0.04, 0.6, 0.04))
     box("iron", (cx, 1.43, cz + 0.32), (0.9, 0.04, 0.04))
-    cyl("stone_dark", (cx, 1.95, cz - 0.02), 0.66, 1.0, r2=0.3, seg=4, r=rot("y", math.pi / 4))
+    cyl("iron", (cx, 1.95, cz - 0.02), 0.66, 1.0, r2=0.3, seg=4, r=rot("y", math.pi / 4))  # 쇠판 후드
     box("stone", (cx, 3.9, cz - 0.05), (0.46, 3.0, 0.46))
     box("stone_dark", (cx, 5.45, cz - 0.05), (0.56, 0.1, 0.56))
     for i in range(9):  # 굴뚝 돌 줄눈 느낌
@@ -525,7 +548,7 @@ def build():
     bpy.ops.export_scene.gltf(filepath=str(OUT / "workshop.glb"), export_format="GLB", export_yup=True,
                               export_apply=True, export_materials="EXPORT")
     meta = {"_note": "작업장 콜리전 상자 (Godot 축, 작업장 로컬). blender/props/workshop.py 가 생성.",
-            "lights": {"forge": [2.33, 1.0, -1.9], "lanterns": [[x, 2.2, z] for x, z in LANTERNS]},
+            "lights": {"forge": [2.33, 1.45, -1.6], "lanterns": [[x, 2.2, z] for x, z in LANTERNS]},
             "tris": tris, "boxes": COLS}
     (OUT / "workshop_col.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     print("objects:", sorted(o.name for o in bpy.data.objects))
