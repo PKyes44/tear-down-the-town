@@ -19,13 +19,16 @@ var aim_id := -1
 var aim_pile: DebrisPile = null
 var aim_item := -1
 var aim_point := Vector3.ZERO  ## 조준 레이가 닿은 점
+var ladder: Ladder = null        ## 오르는 중인 사다리 (영역 안에 있을 때)
+var _ladder_cooldown := 0.0      ## 점프로 내린 직후 다시 붙지 않게
+@export var climb_speed := 1.6   ## m/s
 var _air_jumps_left := 0  ## 이번 체공에서 남은 공중 점프 (더블점프 스킬)
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 
 func _ready() -> void:
 	floor_snap_length = step_height + 0.05
-	collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE
+	collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE | BrickField.LAYER_DEBRIS
 	collision_layer = BrickField.LAYER_PLAYER  # 떨어지거나 던진 블록이 플레이어에 걸리지 않게
 	_cam_y = cam.position.y
 	if DisplayServer.get_name() != "headless":
@@ -52,6 +55,9 @@ func _physics_process(dt: float) -> void:
 		_look(stick * stick_sensitivity * dt)
 
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	_ladder_cooldown = maxf(0.0, _ladder_cooldown - dt)
+	if ladder != null and _ladder_cooldown <= 0.0 and not ladder.lying and _climb(input, dt):
+		return
 	var dir := transform.basis * Vector3(input.x, 0.0, input.y)
 	velocity.x = dir.x * walk_speed
 	velocity.z = dir.z * walk_speed
@@ -65,6 +71,44 @@ func _physics_process(dt: float) -> void:
 	if is_on_floor():
 		_try_step(dt)
 	move_and_slide()
+	update_aim()
+
+
+func enter_ladder(l: Ladder) -> void:
+	ladder = l
+
+
+func exit_ladder(l: Ladder) -> void:
+	if ladder == l:
+		ladder = null
+
+
+func _climb(input: Vector2, dt: float) -> bool:
+	## 사다리 오르기. 앞(W) = 위, 뒤(S) = 아래. 바닥에서 S 는 그냥 뒤로 걷기. 점프로 뛰어내림.
+	## 반환: 이번 프레임을 사다리 이동으로 처리했으면 true
+	var up := -input.y
+	if is_on_floor() and up <= 0.0 and global_position.y < ladder.global_position.y + 0.2:
+		return false
+	if Input.is_action_just_pressed("jump"):
+		_ladder_cooldown = 0.6
+		velocity = ladder.global_basis.z * 2.0 + Vector3.UP * 1.0
+		ladder = null
+		return false
+	climb_step(up, dt)
+	return true
+
+
+func climb_step(up: float, dt: float) -> void:
+	## 사다리 앞 중심으로 끌어당기며 위아래로 움직인다 (테스트에서도 직접 호출)
+	var target := ladder.climb_point()
+	var pull := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z) * 8.0
+	velocity = pull
+	velocity.y = up * climb_speed
+	if global_position.y >= ladder.top_y() and velocity.y > 0.0:
+		velocity.y = 0.0
+	move_and_slide()
+	if global_position.y > ladder.top_y():
+		global_position.y = ladder.top_y()
 	update_aim()
 
 

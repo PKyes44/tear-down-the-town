@@ -63,16 +63,8 @@ func _best_roof_target(d: Node, f: BrickField) -> int:
 
 
 func _embedded(f: BrickField, pile: DebrisPile, item: int) -> bool:
-	## 떨어진 블록이 남은 건물 안에 박혔는가: 블록 상자를 2 cm 줄인 꼭짓점·중심이 건물 칸 안에 있는지
 	var e: Dictionary = pile.items[item]
-	var box := BrickMeshes.get_mesh(e["block"]["type"]).get_aabb().grow(-0.02)
-	var xf: Transform3D = e["xf"]
-	if f.point_in_structure(xf * box.get_center()):
-		return true
-	for i in 8:
-		if f.point_in_structure(xf * box.get_endpoint(i)):
-			return true
-	return false
+	return f.oriented_box_in_structure(e["xf"], BrickMeshes.get_mesh(e["block"]["type"]).get_aabb())
 
 
 func _roof_left(s: BrickStructure) -> int:

@@ -16,6 +16,7 @@ func _enter_tree() -> void:
 	_axis("look_down", JOY_AXIS_RIGHT_Y, 1.0)
 	_key("jump", KEY_SPACE); _button("jump", JOY_BUTTON_A)
 	_mouse("interact", MOUSE_BUTTON_LEFT); _axis("interact", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_key("ladder", KEY_Q); _button("ladder", JOY_BUTTON_X)
 	_mouse("throw", MOUSE_BUTTON_RIGHT); _axis("throw", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_key("debug_double_jump", KEY_F4)
 	_key("debug_collapse_skill", KEY_F5)

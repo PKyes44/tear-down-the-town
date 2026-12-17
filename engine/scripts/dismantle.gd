@@ -12,6 +12,7 @@ extends Node
 ##   예상 손상이 보인다. interact 를 t_collapse_hold 초 누르면 무너져 물리로 떨어지고 (벽에 걸리면
 ##   바깥으로 밀어 바닥까지), 멈추면 DebrisPile 로 넘어간다. 덩어리 = 조준한 층부터 위, 가로 반경 collapse_radius_m 안 + 그래서 뜨는 블록
 ## - 떨어진 블록은 아무거나 바로 줍는다
+## - 사다리 (기본 공구, 2026-12-17): ladder 키로 조준한 벽에 기대거나 바닥에 세우고, 다시 누르면 회수
 ## - 던지기 (2026-12-17): throw 키로 든 블록 맨 위 1개를 조준 방향으로 던진다. 떨어진 블록으로 남아 다시 주울 수 있다. 손상 없음
 ## (지지대는 2026-12-17 게임에서 삭제)
 
@@ -41,6 +42,7 @@ var carry_max := CARRY_MAX
 var deposited := 0               ## 임시 창고로 보낸 블록 수 (4c 전까지)
 var held: Node3D                 ## held_stack.gd
 var debris: DebrisPile
+var ladder: Ladder
 var bal := {}
 
 var aim_pile: DebrisPile = null
@@ -71,6 +73,9 @@ func setup(p: CharacterBody3D, hl: Node, ov: Node, fx: Node, pile: DebrisPile) -
 	sfx = fx
 	player.aim_changed.connect(_on_aim)
 	player.debris_aim_changed.connect(_on_debris_aim)
+	ladder = Ladder.new()
+	ladder.name = "Ladder"
+	get_parent().add_child.call_deferred(ladder)
 	held = preload("res://scripts/held_stack.gd").new()
 	held.name = "HeldStack"
 	player.cam.add_child(held)
@@ -160,10 +165,7 @@ func _process(dt: float) -> void:
 	_update_thrown(dt)
 	if not _falling.is_empty():
 		_falling["t"] += dt
-		var high := _nudge_high_blocks()
-		var t: float = _falling["t"]
-		if (t >= float(bal["collapse_settle_s"]) and high == 0) or t >= float(bal["collapse_settle_max_s"]):
-			_settle()
+		_update_falling()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -182,6 +184,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		undo()
 	elif event.is_action_pressed("throw"):
 		throw_block()
+	elif event.is_action_pressed("ladder"):
+		toggle_ladder()
 	elif event.is_action_pressed("deposit"):
 		deposit()
 
@@ -278,6 +282,47 @@ func pick_debris(pile: DebrisPile, item: int) -> String:
 	player.update_aim()
 	refresh_aim()
 	return "picked"
+
+
+# ── 사다리 ─────────────────────────────────────────
+
+func toggle_ladder() -> String:
+	if ladder.placed:
+		player.exit_ladder(ladder)
+		ladder.pick_up()
+		sfx.play("undo")
+		return "picked"
+	var cam: Camera3D = player.cam
+	var from := cam.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * REACH_NORMAL)
+	q.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE | BrickField.LAYER_DEBRIS
+	var space := player.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		sfx.play("lock")
+		return "no_target"
+	var n: Vector3 = hit["normal"]
+	var p: Vector3 = hit["position"]
+	var wall: BrickField = BrickField.by_body.get(hit["rid"])
+	var base: Vector3
+	var out: Vector3
+	if absf(n.y) < 0.5 and wall != null:
+		out = Vector3(n.x, 0.0, n.z).normalized()
+		var foot := p + out * Ladder.WALL_GAP
+		var down := PhysicsRayQueryParameters3D.create(foot + Vector3.UP * 0.05, foot - Vector3.UP * 10.0)
+		down.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE
+		var g := space.intersect_ray(down)
+		base = g["position"] if not g.is_empty() else Vector3(foot.x, 0.0, foot.z)
+	elif n.y >= 0.5:
+		base = p
+		out = -cam.global_basis.z
+		wall = null
+	else:
+		sfx.play("lock")
+		return "no_target"
+	ladder.place(base, out, wall)
+	sfx.play("place")
+	return "wall" if wall != null else "floor"
 
 
 # ── 던지기 ─────────────────────────────────────────
@@ -447,7 +492,7 @@ func execute_collapse(f: BrickField, ids: Array) -> bool:
 			b["condition"] = "cracked"
 		k += 1
 		bodies.append(_spawn_falling(b, xf, box, c0, rng))
-	_falling = {"bodies": bodies, "t": 0.0, "field": f, "originals": originals,
+	_falling = {"bodies": bodies, "t": 0.0, "field": f, "originals": originals, "items": [],
 		"center": f.global_transform * f.structure_center()}
 	sfx.play("thud")
 	overlay.clear_layer("predict")
@@ -460,7 +505,8 @@ func _spawn_falling(b: Dictionary, xf: Transform3D, box: AABB, c0: Vector3, rng:
 	var rb := RigidBody3D.new()
 	rb.mass = 0.3
 	rb.collision_layer = BrickField.LAYER_FALLING
-	rb.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE | BrickField.LAYER_FALLING
+	rb.can_sleep = false
+	rb.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE | BrickField.LAYER_FALLING | BrickField.LAYER_DEBRIS
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	var local_size := (xf.basis.inverse() * box.size).abs()
@@ -486,42 +532,57 @@ func _spawn_falling(b: Dictionary, xf: Transform3D, box: AABB, c0: Vector3, rng:
 	return [rb, b, mesh_local]
 
 
-func _nudge_high_blocks() -> int:
-	## 벽 위에 걸려 멈춘 블록은 건물 바깥쪽으로 살짝 밀어 바닥까지 굴러떨어지게 한다 (순간이동 없음).
-	## 반환: 아직 높은 곳(바닥 위 HIGH_M 이상)에 있는 블록 수
+func _update_falling() -> void:
+	## 블록마다 따로 멈춘다: 바닥 가까이(HIGH_M 아래) 내려와 느려졌고 벽에 박히지 않았으면 더미로.
+	## 벽 위에 걸린 블록은 바깥으로 밀고, 벽에 박힌 블록은 건물 충돌을 잠시 끄고 바깥으로 밀어낸다.
+	## 순간이동 없이 모두 물리로 움직인다. 공중에서 얼리지 않는다. 10초는 안전장치.
+	var t: float = _falling["t"]
+	if t < float(bal["collapse_settle_s"]):
+		return
+	var f: BrickField = _falling["field"]
 	var center: Vector3 = _falling["center"]
-	var high := 0
-	for e in _falling["bodies"]:
-		var rb: RigidBody3D = e[0]
-		if rb.global_position.y < HIGH_M:
-			continue
-		high += 1
-		if _falling["t"] > 0.5 and rb.linear_velocity.length() < 0.25:
-			# 밀 때마다 세게, 방향도 조금씩 돌려서 틈에 끼어도 빠져나오게 한다
-			var k: int = rb.get_meta("nudges", 0)
-			rb.set_meta("nudges", k + 1)
-			var out := rb.global_position - center
-			out.y = 0.0
-			out = out.normalized() if out.length() > 0.01 else Vector3.RIGHT
-			out = out.rotated(Vector3.UP, deg_to_rad(35.0 * ((k % 3) - 1)))
-			rb.apply_central_impulse((out * (0.9 + 0.5 * k) + Vector3.UP * (0.6 + 0.3 * k)) * rb.mass)
-	return high
-
-
-func _settle() -> void:
-	## 떨어진 블록을 멈추고 DebrisPile 인스턴스로 되돌린다 (CLAUDE.md 11장). 멈춘 자리 그대로 둔다.
-	var list: Array = []
+	var keep: Array = []
+	var done: Array = []
 	for e in _falling["bodies"]:
 		var rb: RigidBody3D = e[0]
 		var xf: Transform3D = rb.global_transform * (e[2] as Transform3D)
-		list.append([e[1], xf])
-		rb.queue_free()
-	var item_ids := debris.add_many(list)
-	_push_undo({"op": "collapse", "field": _falling["field"], "blocks": _falling["originals"], "items": item_ids})
-	_falling = {}
-	sfx.play("place")
-	player.update_aim()
-	refresh_aim()
+		var mesh := BrickMeshes.get_mesh(e[1]["type"])
+		var embedded := f.oriented_box_in_structure(xf, mesh.get_aabb())
+		var slow := rb.linear_velocity.length() < 0.3
+		if (slow and not embedded and rb.global_position.y < HIGH_M) or t >= 10.0:
+			done.append([e[1], xf])
+			rb.queue_free()
+			continue
+		keep.append(e)
+		var out := rb.global_position - center
+		out.y = 0.0
+		out = out.normalized() if out.length() > 0.01 else Vector3.RIGHT
+		var k: int = rb.get_meta("nudges", 0)
+		if embedded:
+			# 물리 관통으로 벽·바닥 칸에 살짝 박힘: 건물 충돌을 끄고 위로 띄워 빼낸다. 빠지면 다시 내려앉는다
+			rb.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_FALLING
+			rb.linear_velocity = Vector3.UP * 0.9 + out * 0.3
+			continue
+		if k <= 40:
+			rb.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_STRUCTURE | BrickField.LAYER_FALLING | BrickField.LAYER_DEBRIS
+		if not slow or rb.global_position.y < HIGH_M:
+			continue
+		# 벽 위에 걸림: 바깥으로 민다. 방향을 조금씩 돌리고 점점 세게. 오래 끼어 있으면 건물 충돌을 끄고 떨어뜨린다
+		rb.set_meta("nudges", k + 1)
+		if k > 40:
+			rb.collision_mask = BrickField.LAYER_GROUND | BrickField.LAYER_FALLING
+			continue
+		out = out.rotated(Vector3.UP, deg_to_rad(35.0 * ((k % 3) - 1)))
+		rb.apply_central_impulse((out * (0.8 + 0.3 * mini(k, 5)) + Vector3.UP * 0.3) * rb.mass)
+	if not done.is_empty():
+		_falling["items"].append_array(debris.add_many(done))
+	_falling["bodies"] = keep
+	if keep.is_empty():
+		_push_undo({"op": "collapse", "field": f, "blocks": _falling["originals"], "items": _falling["items"]})
+		_falling = {}
+		sfx.play("place")
+		player.update_aim()
+		refresh_aim()
 
 
 func is_falling() -> bool:

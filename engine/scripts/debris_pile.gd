@@ -17,6 +17,7 @@ var _shape_item: Array[int] = []
 func _ready() -> void:
 	_body = PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(_body, PhysicsServer3D.BODY_MODE_STATIC)
+	PhysicsServer3D.body_set_collision_layer(_body, BrickField.LAYER_DEBRIS)
 	PhysicsServer3D.body_set_space(_body, get_world_3d().space)
 	by_body[_body] = self
 
