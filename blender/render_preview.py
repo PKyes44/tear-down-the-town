@@ -171,7 +171,8 @@ def main(src, out, engine="WORKBENCH", frame=None):
     cam.data.lens = 50
     bpy.context.scene.collection.objects.link(cam)
     d = radius / math.tan(math.radians(39.6 / 2)) * 1.15
-    direction = Vector((-0.75, -1.0, 0.62)).normalized()
+    # TDT_CAM_DIR="x,y,z": 카메라 방향 바꾸기 (기본 = 정면 왼쪽 3/4. 부지 5 는 물레바퀴가 있는 오른쪽)
+    direction = Vector(tuple(float(v) for v in _os.environ.get("TDT_CAM_DIR", "-0.75,-1.0,0.62").split(","))).normalized()
     cam.location = center + direction * d
     cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
     sc = bpy.context.scene
