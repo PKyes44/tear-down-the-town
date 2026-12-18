@@ -38,17 +38,23 @@ PLOTS = [
     dict(n=7,  ring=2, name="여관",          blocks=5840,  cells=(88, 76),   c=(42, 3),    facing=270, tool="conveyor"),
     dict(n=8,  ring=2, name="빨래터·배 창고",  blocks=4380,  cells=(80, 44),   c=(-17, 4),   facing=180, tool=None),
     # --- 겹 3 언덕 (강 건너 북쪽) ---
-    dict(n=9,  ring=3, name="학교",          blocks=7784,  cells=(100, 88),  c=(-31, 35),  facing=135, tool="workbench"),
-    dict(n=10, ring=3, name="온실·화원",      blocks=8760,  cells=(112, 96),  c=(33, 35),   facing=225, tool="mold"),
+    dict(n=9,  ring=3, name="학교",          blocks=7784,  cells=(100, 88),  c=(-31, 35),  facing=180, tool="workbench"),
+    dict(n=10, ring=3, name="온실·화원",      blocks=8760,  cells=(112, 96),  c=(33, 35),   facing=180, tool="mold"),
     dict(n=11, ring=3, name="풍차",          blocks=3892,  cells=(60, 60),   c=(-50, 28),  facing=90,  tool=None),
     dict(n=12, ring=3, name="돌 교회·종탑",    blocks=14603, cells=(110, 150), c=(0, 41),    facing=180, tool=None),
 ]
 
 # 겹 1 경계(y≈+1)는 돌담·산울타리로 막고 R1 자리만 비운다. 겹 3 은 강이 막고
 # 여울(R2)과 무너진 다리(부지 6, 완성 전엔 건널 수 없음)만 건넌다.
+WALL1 = {  # 겹 1 경계 돌담 (gap = R1 자리)
+    "pts": [(-60, -8), (-36, -8), (-33, -2), (-8, -2), (-4.5, 0.5), (0.5, 0.5), (2, 1.8),
+            (32, 1.8), (32, -9), (60, -9)],
+    "gap": ((-4.5, 0.5), (0.5, 0.5)),
+    "height_m": 1.2,
+}
 # 길막 잔해: 다음 겹으로 가는 유일한 길목. 앞 겹 전부 완성 후 풀림(제안)
 RUBBLE = [
-    dict(id="rubble_r1", at=(-2, 2),     blocks=180, opens_ring=2, unlock_after=[1, 2, 3, 4]),
+    dict(id="rubble_r1", at=(-2, 0.5),     blocks=180, opens_ring=2, unlock_after=[1, 2, 3, 4]),
     dict(id="rubble_r2", at=FORD,       blocks=260, opens_ring=3, unlock_after=[5, 6, 7, 8]),
 ]
 

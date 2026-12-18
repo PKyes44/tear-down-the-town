@@ -1,0 +1,590 @@
+"""마을 전체 씬 (B3 초안): 지형·강·흙길·돌담·작업장·폐허 건물 실루엣·잔해·나무·배경 산.
+
+  blender -b --python blender/town/town.py -- [out_dir] [cams] [samples]
+    out_dir 기본 renders/town, cams = first,aerial,workshop,top (쉼표), samples 기본 24
+숫자는 layout.py, 건물 모양은 massing.py. 부지 1은 실제 old.json 을 그린다.
+블록 건물 데이터(old.json)는 부지마다 따로 만든다 — 여기 건물은 배치 확인용 덩어리다.
+"""
+import json
+import math
+import random
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Euler, Matrix, Vector, noise
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(ROOT / "blender" / "lib"))
+import layout as L  # noqa: E402
+import massing as M  # noqa: E402
+
+RUIN_DESAT = 0.38          # 미완성 구역 채도 낮춤 (CLAUDE.md 12장)
+SKY = (0.62, 0.68, 0.74)   # 흐린 오후 하늘 (sRGB)
+rnd = random.Random(7)
+
+
+# ---------------------------------------------------------------- 색
+def lin(rgb):
+    return tuple(max(0.0, c) ** 2.2 for c in rgb)
+
+
+def desat(rgb, k=RUIN_DESAT):
+    g = sum(rgb) / 3
+    return tuple(c * (1 - k) + g * k for c in rgb)
+
+
+def mix(a, b, t):
+    return tuple(x * (1 - t) + y * t for x, y in zip(a, b))
+
+
+# ---------------------------------------------------------------- 메쉬 누적
+class Acc:
+    def __init__(self):
+        self.v, self.f, self.col = [], [], []
+        self.vcol = None  # 꼭짓점 색 (지형용, 부드럽게)
+
+    def add(self, verts, faces, rgb):
+        o = len(self.v)
+        self.v.extend(verts)
+        c = lin(rgb) + (1.0,)
+        for fc in faces:
+            self.f.append(tuple(i + o for i in fc))
+            self.col.append(c)
+
+    def box(self, cx, cy, cz, sx, sy, sz, rx, ry, rz, rgb):
+        m = Euler((rx, ry, rz)).to_matrix()
+        hx, hy, hz = sx / 2, sy / 2, sz / 2
+        corners = [(-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+                   (-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz)]
+        vs = [tuple(m @ Vector(c) + Vector((cx, cy, cz))) for c in corners]
+        self.add(vs, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], rgb)
+
+    def build(self, name, mat, coll):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(self.v, [], self.f)
+        if self.vcol is not None:
+            attr = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+            attr.data.foreach_set("color", [x for c in self.vcol for x in c])
+        else:
+            attr = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+            flat = []
+            for poly, c in zip(me.polygons, self.col):
+                flat.extend(c * poly.loop_total)
+            attr.data.foreach_set("color", flat)
+        me.materials.append(mat)
+        me.update()
+        ob = bpy.data.objects.new(name, me)
+        coll.objects.link(ob)
+        return ob
+
+
+def vc_material(name, rough=0.9):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Specular IOR Level"].default_value = 0.08
+    at = nt.nodes.new("ShaderNodeVertexColor")
+    at.layer_name = "Col"
+    nt.links.new(at.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+
+# ---------------------------------------------------------------- 지형
+def seg_dist(px, py, a, b):
+    vx, vy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((px - a[0]) * vx + (py - a[1]) * vy) / (vx * vx + vy * vy + 1e-9)))
+    return math.hypot(px - a[0] - vx * t, py - a[1] - vy * t)
+
+
+def poly_dist(px, py, pts):
+    return min(seg_dist(px, py, a, b) for a, b in zip(pts, pts[1:]))
+
+
+def smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+PADS = []
+for p in L.PLOTS:
+    if p["n"] == 6:
+        continue
+    PADS.append((L.plot_rect(p), L.ground_z(*p["c"])))
+SPURS = [(L.sign_pos(p), L.nearest_road_point(*L.sign_pos(p))) for p in L.PLOTS if p["n"] != 6]
+
+
+def road_dist(x, y):
+    d = 1e9
+    for r in L.ROADS.values():
+        d = min(d, poly_dist(x, y, r["pts"]) - r["width_m"] / 2)
+    for a, b in SPURS:
+        d = min(d, seg_dist(x, y, a, b) - 1.0)
+    return d
+
+
+def terrain(x, y):
+    """(z, rgb sRGB)."""
+    z = L.ground_z(x, y) + 0.12 * noise.noise(Vector((x * 0.15, y * 0.15, 0.3)))
+    # 맵 밖: 숲 바닥이 살짝 오른다
+    edge = max(abs(x), abs(y)) - L.MAP_HALF_M
+    if edge > 0:
+        z += smooth(edge / 25) * (2.5 + 2 * noise.noise(Vector((x * 0.05, y * 0.05, 1.0))))
+    # 부지 패드
+    for (x0, y0, x1, y1), pz in PADS:
+        dx = max(x0 - x, 0, x - x1)
+        dy = max(y0 - y, 0, y - y1)
+        d = math.hypot(dx, dy)
+        blend = 3.5 + 2.0 * abs(pz - L.ground_z(x, y))  # 비탈 부지는 둑을 완만하게
+        if d < blend:
+            t = smooth(d / blend)
+            z = pz * (1 - t) + z * t
+    # 강
+    rd = poly_dist(x, y, L.RIVER["centerline"])
+    hw = L.RIVER["width_m"] / 2
+    if rd < hw + 4:
+        bank = min(z, L.RIVER["bank_m"]) if rd > hw else L.RIVER["bank_m"]
+        if rd < hw:
+            z = L.RIVER["bed_m"] + (L.RIVER["bank_m"] - L.RIVER["bed_m"]) * smooth(rd / hw) ** 2
+        else:
+            z = bank * (1 - smooth((rd - hw) / 4)) + z * smooth((rd - hw) / 4)
+    # 색
+    n1 = noise.noise(Vector((x * 0.08, y * 0.08, 2.0)))
+    n2 = noise.noise(Vector((x * 0.4, y * 0.4, 5.0)))
+    grass = mix((0.42, 0.44, 0.27), (0.52, 0.47, 0.32), 0.5 + 0.5 * n1)  # 마른 풀 / 시든 풀
+    grass = mix(grass, (0.36, 0.40, 0.24), max(0.0, n2) * 0.6)
+    col = grass
+    rdist = road_dist(x, y)
+    if rdist < 0.6:
+        mud = mix((0.42, 0.35, 0.27), (0.34, 0.29, 0.23), 0.5 + 0.5 * n2)
+        col = mix(mud, grass, smooth((rdist + 0.6) / 1.2) * 0.85 + 0.15 * (n2 > 0.3))
+    for (x0, y0, x1, y1), pz in PADS:
+        if x0 - 0.5 < x < x1 + 0.5 and y0 - 0.5 < y < y1 + 0.5:
+            col = mix((0.40, 0.35, 0.28), grass, 0.35 + 0.3 * max(0, n2))
+    if rd < hw + 1.5:
+        col = mix((0.33, 0.30, 0.25), col, smooth((rd - hw) / 1.5))
+    if edge > 0:
+        col = mix(col, (0.30, 0.30, 0.20), smooth(edge / 6))
+    return z, col
+
+
+def build_terrain(coll, mat):
+    acc = Acc()
+    N, H = 170, 85.0
+    step = 2 * H / N
+    zs, cs = {}, {}
+    for j in range(N + 1):
+        for i in range(N + 1):
+            x, y = -H + i * step, -H + j * step
+            zs[i, j], cs[i, j] = terrain(x, y)
+    idx = {}
+    acc.vcol = []
+    for j in range(N + 1):
+        for i in range(N + 1):
+            idx[i, j] = len(acc.v)
+            acc.v.append((-H + i * step, -H + j * step, zs[i, j]))
+            acc.vcol.append(lin(desat(cs[i, j], 0.15)) + (1.0,))
+    for j in range(N):
+        for i in range(N):
+            acc.f.append((idx[i, j], idx[i + 1, j], idx[i + 1, j + 1], idx[i, j + 1]))
+            c = mix(mix(cs[i, j], cs[i + 1, j], 0.5), mix(cs[i, j + 1], cs[i + 1, j + 1], 0.5), 0.5)
+            acc.col.append(lin(desat(c, 0.15)) + (1.0,))
+    ob = acc.build("terrain", mat, coll)
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    # 바깥 산 (극좌표 고리)
+    acc = Acc()
+    acc.vcol = []
+    R = [85 * 1.12 ** k for k in range(30)]  # 85 .. ~2400
+    A = 180
+    for k, r in enumerate(R):
+        for a in range(A):
+            t = a / A * math.tau
+            x, y = r * math.cos(t), r * math.sin(t)
+            n = 0.5 + 0.5 * noise.noise(Vector((math.cos(t) * 2.2, math.sin(t) * 2.2, r * 0.004)))
+            n2 = 0.5 + 0.5 * noise.noise(Vector((math.cos(t) * 5.0, math.sin(t) * 5.0, 3.0 + r * 0.002)))
+            z = 4 + smooth((r - 90) / 170) * (30 + 55 * n) + smooth((r - 380) / 500) * (140 + 260 * n2 * n)
+            if r == R[0]:
+                z = terrain(max(-H, min(H, x)), max(-H, min(H, y)))[0]
+            forest = mix((0.48, 0.38, 0.24), (0.30, 0.33, 0.20), smooth((n - 0.35) / 0.25))  # 단풍/침엽
+            rock = (0.50, 0.50, 0.50)
+            col = mix(forest, rock, smooth((z - 120) / 80))
+            col = mix(col, (0.92, 0.93, 0.95), smooth((z - 230) / 50))  # 설산
+            col = mix(col, SKY, smooth((r - 150) / 1400) * 0.75)       # 공기 원근
+            acc.v.append((x, y, z))
+            acc.vcol.append(lin(desat(col, 0.2)) + (1.0,))
+    for k in range(len(R) - 1):
+        for a in range(A):
+            i0, i1 = k * A + a, k * A + (a + 1) % A
+            j0, j1 = i0 + A, i1 + A
+            acc.f.append((i0, i1, j1, j0))
+    ob = acc.build("mountains", mat, coll)
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+
+
+# ---------------------------------------------------------------- 나무·풀·담
+_ICO = None
+
+
+def ico():
+    global _ICO
+    if _ICO is None:
+        import bmesh
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+        _ICO = ([tuple(v.co) for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces])
+        bm.free()
+    return _ICO
+
+
+def free_spot(x, y, margin=2.0):
+    if road_dist(x, y) < margin:
+        return False
+    if poly_dist(x, y, L.RIVER["centerline"]) < L.RIVER["width_m"] / 2 + 1.0:
+        return False
+    for p in L.PLOTS:
+        x0, y0, x1, y1 = L.plot_rect(p)
+        if x0 - margin < x < x1 + margin and y0 - margin < y < y1 + margin:
+            return False
+    wx, wy = L.WORKSHOP["center"]
+    if math.hypot(x - wx, y - wy) < L.WORKSHOP["square_r_m"] + 3:
+        return False
+    if abs(x) < 6 and y < -40:      # 시작 지점 시야 확보
+        return False
+    return True
+
+
+AUTUMN = [(0.40, 0.45, 0.25), (0.55, 0.47, 0.22), (0.62, 0.40, 0.20), (0.50, 0.30, 0.18), (0.34, 0.40, 0.22)]
+
+
+def tree(acc, x, y, z, s, dead=False):
+    trunk = (0.30, 0.25, 0.20)
+    h = 3.2 * s
+    acc.box(x, y, z + h / 2, 0.35 * s, 0.35 * s, h, 0, 0, rnd.uniform(0, 3), trunk)
+    if dead:
+        for _ in range(4):
+            a = rnd.uniform(0, math.tau)
+            acc.box(x + math.cos(a) * 0.7 * s, y + math.sin(a) * 0.7 * s, z + h * rnd.uniform(0.6, 0.95),
+                    1.8 * s, 0.14 * s, 0.14 * s, 0, -rnd.uniform(0.4, 0.9), a, trunk)
+        return
+    vs, fs = ico()
+    for _ in range(rnd.randint(1, 3)):
+        r = s * rnd.uniform(1.3, 2.0)
+        ox, oy, oz = rnd.uniform(-0.8, 0.8) * s, rnd.uniform(-0.8, 0.8) * s, h + rnd.uniform(0.2, 1.4) * s
+        c = desat(rnd.choice(AUTUMN), 0.25)
+        acc.add([(x + ox + vx * r, y + oy + vy * r, z + oz + vz * r * 0.85) for vx, vy, vz in vs], fs, c)
+
+
+def conifer(acc, x, y, z, s):
+    acc.box(x, y, z + 0.8 * s, 0.3 * s, 0.3 * s, 1.6 * s, 0, 0, 0, (0.28, 0.23, 0.19))
+    for k in range(3):
+        r = (1.6 - k * 0.45) * s
+        zz = z + (1.4 + k * 1.3) * s
+        n = 6
+        ring = [(x + r * math.cos(a / n * math.tau), y + r * math.sin(a / n * math.tau), zz) for a in range(n)]
+        acc.add(ring + [(x, y, zz + 2.0 * s)], [(i, (i + 1) % n, n) for i in range(n)] + [tuple(range(n))[::-1]],
+                desat((0.24, 0.32, 0.22), 0.2))
+
+
+def build_vegetation(coll, mat):
+    acc = Acc()
+    # 숲 띠 (맵 가장자리 바깥) + 마을 안 드문드문
+    for _ in range(1500):
+        x, y = rnd.uniform(-84, 84), rnd.uniform(-84, 84)
+        e = max(abs(x), abs(y))
+        inside = e < 54
+        if inside and rnd.random() > 0.08:
+            continue
+        if not free_spot(x, y, 3.0):
+            continue
+        z, _ = terrain(x, y)
+        s = rnd.uniform(0.9, 1.6) * (1.25 if e > 62 else 1.0)
+        if inside and rnd.random() < 0.45:
+            tree(acc, x, y, z, s, dead=True)
+        elif rnd.random() < 0.35:
+            conifer(acc, x, y, z, s * 1.3)
+        else:
+            tree(acc, x, y, z, s, dead=rnd.random() < 0.08)
+    acc.build("trees", mat, coll)
+    # 잡초: 부지 패드와 길가, 빈터에 무성하게
+    acc = Acc()
+    def tuft(x, y, s=1.0):
+        z, _ = terrain(x, y)
+        c = desat(rnd.choice([(0.52, 0.52, 0.28), (0.45, 0.48, 0.25), (0.60, 0.55, 0.33)]), 0.2)
+        for _ in range(3):
+            a = rnd.uniform(0, math.tau)
+            h = rnd.uniform(0.25, 0.6) * s
+            ox, oy = math.cos(a) * 0.08, math.sin(a) * 0.08
+            acc.add([(x + ox - 0.04, y + oy, z), (x + ox + 0.04, y + oy, z), (x + ox * 3, y + oy * 3, z + h)],
+                    [(0, 1, 2)], c)
+            acc.add([(x + ox, y + oy - 0.04, z), (x + ox, y + oy + 0.04, z), (x + ox * 3, y + oy * 3, z + h)],
+                    [(0, 1, 2)], c)
+    for p in L.PLOTS:
+        x0, y0, x1, y1 = L.plot_rect(p)
+        for _ in range(int((x1 - x0) * (y1 - y0) * 0.5)):
+            tuft(rnd.uniform(x0 - 1.5, x1 + 1.5), rnd.uniform(y0 - 1.5, y1 + 1.5), 1.3)
+    for _ in range(16000):
+        x, y = rnd.uniform(-60, 60), rnd.uniform(-60, 60)
+        rd = road_dist(x, y)
+        if rd < 0.2 and rnd.random() > 0.08:   # 길 위에도 드문드문 (방치된 길)
+            continue
+        tuft(x, y, 1.0 if rd > 1.5 else 0.7)
+    acc.build("weeds", mat, coll)
+
+
+def build_walls_fences(coll, mat):
+    acc = Acc()
+    # 겹 1 경계 돌담 (곳곳이 무너짐), R1 자리는 비움
+    pts = L.WALL1["pts"]
+    gap = L.WALL1["gap"]
+    for a, b in zip(pts, pts[1:]):
+        if (a, b) == gap:
+            continue
+        seg = math.hypot(b[0] - a[0], b[1] - a[1])
+        ang = math.atan2(b[1] - a[1], b[0] - a[0])
+        n = max(1, int(seg / 0.6))
+        for i in range(n):
+            t = (i + 0.5) / n
+            x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            if not free_spot(x, y, 0.3) and road_dist(x, y) < 0.3:
+                continue
+            z, _ = terrain(x, y)
+            hmax = 5 if noise.noise(Vector((x * 0.1, y * 0.1, 9.0))) > -0.3 else 2
+            for k in range(hmax - (rnd.random() < 0.3)):
+                acc.box(x, y, z + 0.12 + k * 0.24, 0.6 * rnd.uniform(0.85, 1.05), 0.5, 0.23,
+                        0, 0, ang + rnd.uniform(-0.08, 0.08),
+                        desat(mix((0.55, 0.55, 0.52), (0.36, 0.42, 0.24), (rnd.random() < 0.25) * 0.6), 0.2))
+    # 부지 둘레 부서진 울타리 (정면 제외)
+    for p in L.PLOTS:
+        if p["n"] in (6,):
+            continue
+        x0, y0, x1, y1 = L.plot_rect(p)
+        m = 1.6
+        ring = [(x0 - m, y0 - m), (x1 + m, y0 - m), (x1 + m, y1 + m), (x0 - m, y1 + m), (x0 - m, y0 - m)]
+        sx, sy = L.sign_pos(p)
+        for a, b in zip(ring, ring[1:]):
+            seg = math.hypot(b[0] - a[0], b[1] - a[1])
+            ang = math.atan2(b[1] - a[1], b[0] - a[0])
+            n = int(seg / 1.6)
+            for i in range(n):
+                t = i / max(1, n)
+                x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                if math.hypot(x - sx, y - sy) < 3.0 or road_dist(x, y) < 0.3 or rnd.random() < 0.3:
+                    continue
+                z, _ = terrain(x, y)
+                tilt = rnd.uniform(-0.35, 0.35) if rnd.random() < 0.4 else rnd.uniform(-0.05, 0.05)
+                wood = desat((0.45, 0.40, 0.34), 0.3)
+                acc.box(x, y, z + 0.5, 0.12, 0.12, 1.0, tilt, 0, ang, wood)
+                if rnd.random() < 0.55:
+                    acc.box(x + math.cos(ang) * 0.8, y + math.sin(ang) * 0.8, z + 0.75 - (rnd.random() < 0.3) * 0.4,
+                            1.6, 0.06, 0.1, rnd.uniform(-0.2, 0.2), 0, ang, wood)
+    acc.build("walls_fences", mat, coll)
+
+
+# ---------------------------------------------------------------- 건물·잔해
+def plot1_blocks(acc, p):
+    sys.path.insert(0, str(ROOT / "blender"))
+    from grid import GRID_LAYER_M, GRID_X_M, Block  # noqa
+    import view_plot  # noqa
+    from aging import moss_amount  # noqa
+    data = json.loads((ROOT / "export/plots/plot_1/old.json").read_text(encoding="utf-8"))
+    blocks = [Block.from_dict(d) for d in data["blocks"]]
+    top = max(b.layer for b in blocks)
+    pl = M.Plot(p["c"], p["cells"], p["facing"], L.ground_z(*p["c"]), 1)
+    for b in blocks:
+        xs = [c[0] for c in b.cells()]; ys = [c[1] for c in b.cells()]
+        w, d = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+        moss = round(moss_amount(b, top) * 4) / 4
+        lc = view_plot.aged_rgba(b.color, b.condition, moss, 0.0)
+        rgb = tuple(c ** (1 / 2.2) for c in lc[:3])
+        pl.brick(min(xs), min(ys), b.layer, w, d, rgb)
+    for bx in pl.boxes:
+        acc.box(*bx[:9], desat(bx[9]))
+    return len(blocks)
+
+
+def build_ruins(coll, mat):
+    acc = Acc()
+    report = []
+    for p in L.PLOTS:
+        if p["n"] == 1:
+            n = plot1_blocks(acc, p)
+            report.append((1, n, 0))
+            continue
+        base = L.ground_z(*p["c"]) if p["n"] != 6 else 0.05
+        pl = M.build(p, base)
+        for bx in pl.boxes:
+            acc.box(*bx[:9], desat(bx[9]))
+        report.append((p["n"], len(pl.boxes), pl.removed))
+    # 길막 잔해 R1, R2
+    for r in L.RUBBLE:
+        x, y = r["at"]
+        z = terrain(x, y)[0] if r["id"] == "rubble_r1" else -0.7
+        pl = M.Plot((x, y), (20, 20), 0, z, hash(r["id"]) % 1000)
+        if r["id"] == "rubble_r2":  # 여울 징검돌
+            for k in range(-4, 5):
+                acc.box(x + rnd.uniform(-0.3, 0.3), y + k * 0.9, -0.85, 0.7, 0.6, 0.35, 0, 0, rnd.uniform(0, 1),
+                        desat((0.5, 0.5, 0.48)))
+        for _ in range(r["blocks"]):
+            a, d = rnd.uniform(0, math.tau), 3.2 * math.sqrt(rnd.random())
+            h = (1 - d / 3.2) * 1.6 * rnd.random() ** 0.5
+            pl.loose(10 + math.cos(a) * d / M.GX, 10 + math.sin(a) * d / M.GX, h,
+                     rnd.choice([M.C["stone"], M.C["stone_dark"], M.C["wood_dark"], M.C["rust"]]))
+        for bx in pl.boxes:
+            acc.box(*bx[:9], desat(bx[9]))
+    acc.build("ruins", mat, coll)
+    return report
+
+
+def build_signs(coll, mat):
+    acc = Acc()
+    for p in L.PLOTS:
+        x, y = L.sign_pos(p)
+        z = terrain(x, y)[0]
+        a = math.radians(90 - p["facing"])
+        lean = rnd.uniform(-0.2, 0.2)
+        acc.box(x, y, z + 0.6, 0.1, 0.1, 1.2, lean, 0, a, desat((0.4, 0.35, 0.3)))
+        acc.box(x, y, z + 1.25, 0.9, 0.06, 0.6, lean, 0, a + math.pi / 2, desat((0.55, 0.5, 0.42)))
+    acc.build("signs", mat, coll)
+
+
+def import_workshop(coll):
+    path = ROOT / "export/props/workshop.glb"
+    if not path.exists():
+        return
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    new = [o for o in bpy.data.objects if o not in before]
+    root = bpy.data.objects.new("workshop", None)
+    coll.objects.link(root)
+    for o in new:
+        if o.parent is None:
+            o.parent = root
+        for c in o.users_collection:
+            c.objects.unlink(o)
+        coll.objects.link(o)
+    wx, wy = L.WORKSHOP["center"]
+    root.location = (wx, wy, 0)
+
+
+# ---------------------------------------------------------------- 빛·카메라·렌더
+def setup_world():
+    sc = bpy.context.scene
+    w = bpy.data.worlds.new("sky")
+    w.use_nodes = True
+    nt = w.node_tree
+    bg = nt.nodes["Background"]
+    grad = nt.nodes.new("ShaderNodeTexGradient")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+    ramp.color_ramp.elements[0].position = 0.5
+    ramp.color_ramp.elements[0].color = lin(SKY) + (1,)
+    ramp.color_ramp.elements[1].position = 0.85
+    ramp.color_ramp.elements[1].color = lin((0.50, 0.58, 0.68)) + (1,)
+    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 1.1
+    sc.world = w
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 2.6
+    sun.data.color = (1.0, 0.88, 0.72)
+    sun.data.angle = math.radians(6)
+    sun.rotation_euler = (math.radians(52), 0, math.radians(-35))  # 남서쪽 오후 해
+    sc.collection.objects.link(sun)
+
+
+def look(cam, target):
+    d = Vector(target) - cam.location
+    cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+
+
+CAMS = {
+    "first": dict(pos=(0.6, -57, 1.6), target=(-2, 20, 6), lens=24),    # 시작 지점 1인칭 = 첫인상
+    "aerial": dict(pos=(-38, -88, 42), target=(0, 8, 0), lens=30),      # 남서쪽 부감 3/4
+    "workshop": dict(pos=(1.5, -4.5, 1.6), target=(-3, 30, 3), lens=24), # 광장 북쪽 끝 1인칭 → 잔해·강·교회
+    "top": dict(pos=(0, 0, 200), target=(0, 0, 0), lens=0),              # 정사영 평면
+}
+
+
+def render(out_dir, names, samples):
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 4
+    sc.render.resolution_x, sc.render.resolution_y = 768, 480
+    sc.view_settings.view_transform = "AgX"
+    sc.view_settings.look = "AgX - Base Contrast"
+    sc.render.film_transparent = False
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        c = CAMS[n]
+        cd = bpy.data.cameras.new(n)
+        cam = bpy.data.objects.new(f"cam_{n}", cd)
+        sc.collection.objects.link(cam)
+        cam.location = c["pos"]
+        cd.clip_end = 5000
+        if c["lens"] == 0:
+            cd.type = "ORTHO"
+            cd.ortho_scale = 124
+            cam.rotation_euler = (0, 0, 0)
+            sc.render.resolution_y = 768
+        else:
+            cd.lens = c["lens"]
+            look(cam, c["target"])
+            sc.render.resolution_y = 480
+        sc.camera = cam
+        sc.render.filepath = str(out / f"town_{n}.png")
+        bpy.ops.render.render(write_still=True)
+        print("rendered", sc.render.filepath)
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    out_dir = argv[0] if argv else str(ROOT / "renders/town")
+    cams = (argv[1] if len(argv) > 1 else "first,aerial,workshop,top").split(",")
+    samples = int(argv[2]) if len(argv) > 2 else 24
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    coll = bpy.data.collections.new("town")
+    bpy.context.scene.collection.children.link(coll)
+    mat = vc_material("town_vc")
+    build_terrain(coll, mat)
+    water = bpy.data.meshes.new("water")
+    water.from_pydata([(-90, -90, -0.9), (90, -90, -0.9), (90, 90, -0.9), (-90, 90, -0.9)], [], [(0, 1, 2, 3)])
+    wm = bpy.data.materials.new("water")
+    wm.use_nodes = True
+    b = wm.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = lin((0.26, 0.33, 0.33)) + (1,)
+    b.inputs["Roughness"].default_value = 0.12
+    water.materials.append(wm)
+    coll.objects.link(bpy.data.objects.new("water", water))
+    report = build_ruins(coll, mat)
+    build_walls_fences(coll, mat)
+    build_signs(coll, mat)
+    build_vegetation(coll, mat)
+    import_workshop(coll)
+    setup_world()
+    print("== 씬 오브젝트 ==")
+    for o in coll.all_objects:
+        if o.type == "MESH":
+            print(f"  {o.name}: {len(o.data.polygons)} faces")
+    print("== 폐허 실루엣 (부지, 남은 블록 상자, 빠진 블록) ==")
+    for r in report:
+        print("  ", r)
+    if "--save" in sys.argv:
+        bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "renders/town/town_draft.blend"))
+    if cams != ["none"]:
+        render(out_dir, cams, samples)
+
+
+main()

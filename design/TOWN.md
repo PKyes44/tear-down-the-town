@@ -45,3 +45,9 @@
 - 부지 2~12 `plot.json` 뼈대 (grid_origin, footprint, ring, opens_path_to, 표지판, 전/후 카메라. supply 는 각 부지 세션에서)
 - 부지 자리에 건물 **덩어리 실루엣**(박스+지붕)만 — 블록 건물은 CLAUDE.md 9장대로 부지마다 따로 세션
 - 렌더 768px: 부감, 작업장 1인칭(1.6 m), 부지 3곳 전/후 카메라. Godot 용 `engine/data/town.json`
+
+## 초안 프리뷰 (2026-12-18, 사용자 요청 "첫인상은 폐허")
+- `blender -b --python blender/town/town.py -- renders/town first,aerial,workshop,top 24` → `renders/town/town_*.png` (Cycles CPU 24샘플, 약 1분)
+- 폐허 연출: 채도 −38%, 흐린 오후빛, 벽 무너진 홈·구멍, 지붕 구멍·내려앉음, 건물 옆 떨어진 블록, 무성한 잡초(길 위 포함), 마른 나무, 기운 울타리, 이끼 낀 돌담, 부러진 종탑·풍차 날개 2장 유실·다리 가운데 붕괴·뼈대만 남은 온실.
+- 부지 1은 실제 old.json, 2~12는 massing.py 덩어리(1×4 블록 엇쌓기 모양만, 데이터 아님).
+- 부지 9·10 정면을 남쪽(180)으로 변경 (45° 회전이면 부지 사각형을 벗어남).
