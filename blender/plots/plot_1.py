@@ -1,6 +1,7 @@
 """부지 1 "낡은 마구간" 생성기 (CLAUDE.md 5장 산출물 중 데이터 3종 + 잔해).
 
-  python -I blender/plots/plot_1.py          -> export/plots/plot_1/{old,new_A,plot,parts}.json, export/town/rubble_1.json
+  python -I blender/plots/plot_1.py          -> export/plots/plot_1/{old,new_A,plot,parts}.json
+  (마을 배치 필드는 이후 python blender/town/export_plots.py 로 덧붙인다)
 
 순수 Python (bpy 불필요). 시드 고정이라 다시 돌리면 같은 결과.
 폐허(old)와 재건 A(new_A)는 같은 마구간 생성기에서 나온다: 폐허 = 같은 건물을 aging.py 로 무너뜨린 것.
@@ -43,7 +44,6 @@ def set_dims(w, d, wall):
 
 
 AGING_SEED = 5
-RUBBLE_SURPLUS = {"2x4:gray": 40, "2x3:gray": 20}   # 잔해: 길막 역할. 재건에는 필요 없는 여분 블록
 
 class B:
     def __init__(s, pref=None): s.g=Grid(); s.steps=[]; s.pref=pref  # pref: 남은 수요 Counter (있으면 그 블록을 먼저 고른다)
@@ -260,7 +260,7 @@ def move_to_hanging(g, box, rnd, n=2):
 
 
 def build_rubble(need: Counter, seed=11):
-    """길막 잔해 더미: 필요한 블록을 20x14칸 안에 둔덕 모양으로 쌓는다 (모두 접지)."""
+    """(2026-12-18 잔해 삭제로 안 씀) 길막 잔해 더미: 필요한 블록을 20x14칸 안에 둔덕 모양으로 쌓는다 (모두 접지)."""
     rnd = random.Random(seed)
     g = Grid()
     items = [k for k, n in need.items() for _ in range(n)]
@@ -306,8 +306,7 @@ def main():
     supply = Counter(f"{b.type}:{b.color}" for b in old.blocks.values())
     demand = Counter(f"{b.type}:{b.color}" for b in steps)
     short = Counter({k: demand[k] - supply[k] for k in demand if demand[k] > supply[k]})
-    rubble_need = short + Counter(RUBBLE_SURPLUS)
-    rubble = build_rubble(rubble_need)
+    assert not short, f"자급 실패 (잔해 없음, 2026-12-18): {dict(short)}"
     assert st.safe_order(old)["ok"], "끝까지 해체하는 순서가 없음"
     save_json(out / "old.json", {"plot": 1, "blocks": old.to_list()})
     save_json(out / "new_A.json", {
@@ -318,14 +317,13 @@ def main():
         "plot": 1, "ring": 1, "grid_origin": [0, 0], "footprint": [FW, FD],
         "supply": dict(sorted(supply.items())), "variants": ["A"],
         "unlock_tool": None, "opens_path_to": [],
-        "rubble": ["rubble_1"], "self_sufficient_A": True,
+        "self_sufficient_A": True,
         "cam_before_after": {"pos": [0, 0, 0], "rot": [0, 0, 0], "fov": 50}})
     # 철거 부위 (2026-12-17): 부위 하나를 다 뜯으면 SP. old 를 만든 치수(NEW_DIMS) 기준
     plist = parts_lib.split(old.blocks.values(), (X0, Y0, X1, Y1), WALL, (X0 - 6, X1 + 5))
     save_json(out / "parts.json", {"plot": 1, "parts": plist})
     print("부위: " + ", ".join(f"{p['name']} {len(p['blocks'])}" for p in plist))
-    save_json(ROOT / "export" / "town" / "rubble_1.json", {"id": "rubble_1", "blocks": rubble.to_list()})
-    print(f"old {len(old.blocks)}  new_A {len(steps)}  rubble {len(rubble.blocks)}")
+    print(f"old {len(old.blocks)}  new_A {len(steps)}")
     print(f"부족(잔해에서 조달) {sum(short.values())}개 {len(short)}종: {dict(short)}")
     surplus = Counter({k: supply[k] - demand[k] for k in supply if supply[k] > demand[k]})
     print(f"잉여 {sum(surplus.values())}개 {len(surplus)}종")
