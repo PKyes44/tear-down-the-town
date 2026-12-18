@@ -182,7 +182,7 @@ def terrain(x, y):
     return z, col
 
 
-VEG_ATTRS = ("g_tall", "g_short", "fern", "flower", "bush")
+VEG_ATTRS = ("g_tall", "g_short", "fern", "flower", "bush", "forest")
 
 
 def veg_density(x, y):
@@ -206,7 +206,11 @@ def veg_density(x, y):
     fern = smooth((rd - 0.5) / 1.5) * smooth((nz(0.2, 7.0) - 0.1) / 0.3) * smooth((rv - 0.5) / 1.0)
     flower = open_ * smooth((nz(0.14, 11.0) - 0.2) / 0.2)
     bush = open_ * smooth((nz(0.08, 13.0) - 0.25) / 0.2)
-    return (tall, short, fern, flower, bush)
+    forest = smooth((edge - 1.0) / 5.0) * smooth((rd - 2.0) / 2.0)
+    if edge > 0:
+        fern = max(fern, 0.8 * forest)
+        bush = max(bush, 0.6 * forest)
+    return (tall, short, fern, flower, bush, forest)
 
 
 def build_terrain(coll, mat):
@@ -241,6 +245,7 @@ def build_terrain(coll, mat):
     # 바깥 산 (극좌표 고리)
     acc = Acc()
     acc.vcol = []
+    acc.vattrs = {"forest": []}
     R = [85 * 1.12 ** k for k in range(30)]  # 85 .. ~2400
     A = 180
     for k, r in enumerate(R):
@@ -259,6 +264,9 @@ def build_terrain(coll, mat):
             col = mix(col, SKY, smooth((r - 150) / 1400) * 0.75)       # 공기 원근
             acc.v.append((x, y, z))
             acc.vcol.append(lin(desat(col, 0.2)) + (1.0,))
+            fz = smooth((115 - z) / 30) * smooth((420 - r) / 120)
+            fz *= smooth((0.5 + 0.5 * noise.noise(Vector((x * 0.01, y * 0.01, 4.0))) - 0.25) / 0.2)
+            acc.vattrs["forest"].append(0.0 if k == 0 else fz)
     for k in range(len(R) - 1):
         for a in range(A):
             i0, i1 = k * A + a, k * A + (a + 1) % A
@@ -267,6 +275,8 @@ def build_terrain(coll, mat):
     ob = acc.build("mountains", mat, coll)
     for poly in ob.data.polygons:
         poly.use_smooth = True
+    global MOUNTAINS
+    MOUNTAINS = ob
 
 
 # ---------------------------------------------------------------- 나무·풀·담
@@ -337,25 +347,6 @@ def conifer(acc, x, y, z, s):
 
 
 def build_vegetation(coll, mat):
-    acc = Acc()
-    # 숲 띠 (맵 가장자리 바깥) + 마을 안 드문드문
-    for _ in range(1500):
-        x, y = rnd.uniform(-84, 84), rnd.uniform(-84, 84)
-        e = max(abs(x), abs(y))
-        inside = e < 54
-        if inside:          # 마을 안 나무는 vegetation.py 로
-            continue
-        if not free_spot(x, y, 3.0):
-            continue
-        z, _ = terrain(x, y)
-        s = rnd.uniform(0.9, 1.6) * (1.25 if e > 62 else 1.0)
-        if inside and rnd.random() < 0.45:
-            tree(acc, x, y, z, s, dead=True)
-        elif rnd.random() < 0.35:
-            conifer(acc, x, y, z, s * 1.3)
-        else:
-            tree(acc, x, y, z, s, dead=rnd.random() < 0.08)
-    acc.build("trees", mat, coll)
     build_town_plants(coll)
 
 
@@ -388,6 +379,11 @@ def build_town_plants(coll):
     V.scatter("veg_fern", TERRAIN, "fern", 0.5, ferns, (0.7, 1.3), 3, coll)
     V.scatter("veg_flower", TERRAIN, "flower", 1.0, flowers, (0.8, 1.2), 4, coll)
     V.scatter("veg_bush", TERRAIN, "bush", 0.1, bushes, (0.7, 1.4), 5, coll)
+    forest_t = tcol("t_forest", [V.spruce(900 + i) for i in range(5)] +
+                    [V.broadleaf(950 + i, autumn=1.0) for i in range(4)] +
+                    [V.broadleaf(970 + i, autumn=0.2) for i in range(2)] + [V.dead_tree(990)])
+    V.scatter("veg_forest_edge", TERRAIN, "forest", 0.07, forest_t, (0.9, 1.4), 6, coll)
+    V.scatter("veg_forest_hills", MOUNTAINS, "forest", 0.012, forest_t, (1.1, 1.8), 7, coll)
     kinds = {"spruce": [V.spruce(600 + i).mesh(f"spruce_{i}", vm) for i in range(4)],
              "broad": [V.broadleaf(700 + i).mesh(f"broad_{i}", vm) for i in range(4)],
              "dead": [V.dead_tree(800 + i).mesh(f"dead_{i}", vm) for i in range(4)]}

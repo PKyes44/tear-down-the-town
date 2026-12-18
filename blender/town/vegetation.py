@@ -185,7 +185,8 @@ def broadleaf(seed, autumn=0.3):
         pts.append(Vector((0, 0, h * 0.62 * t)) + lean * t * t + Vector((r.uniform(-.15, .15), r.uniform(-.15, .15), 0)))
     for k in range(4):
         limb(acc, pts[k], pts[k + 1], 0.28 * (1 - k * 0.2), 0.28 * (1 - (k + 1) * 0.2), BARK)
-    green = mix((0.30, 0.40, 0.18), (0.62, 0.50, 0.22), autumn * r.random())
+    fall = r.choice([(0.70, 0.48, 0.18), (0.66, 0.36, 0.16), (0.72, 0.60, 0.24), (0.55, 0.30, 0.18)])
+    green = mix((0.30, 0.40, 0.18), fall, autumn * r.uniform(0.6, 1.0) if autumn > 0.5 else autumn * r.random())
     dark = tuple(c * 0.55 for c in green)
     bright = mix(green, (0.75, 0.72, 0.42), 0.3)
     tips = []
