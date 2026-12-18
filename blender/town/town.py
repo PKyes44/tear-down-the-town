@@ -20,8 +20,11 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "blender" / "lib"))
 import layout as L  # noqa: E402
 import massing as M  # noqa: E402
+import numpy as np  # noqa: E402
+from brick_batch import BrickBatch  # noqa: E402
+from look import brick_material  # noqa: E402
 
-RUIN_DESAT = 0.38          # 미완성 구역 채도 낮춤 (CLAUDE.md 12장)
+RUIN_DESAT = 0.22          # 미완성 구역 채도 낮춤 (CLAUDE.md 12장)
 SKY = (0.62, 0.68, 0.74)   # 흐린 오후 하늘 (sRGB)
 rnd = random.Random(7)
 
@@ -254,7 +257,7 @@ def free_spot(x, y, margin=2.0):
     wx, wy = L.WORKSHOP["center"]
     if math.hypot(x - wx, y - wy) < L.WORKSHOP["square_r_m"] + 3:
         return False
-    if abs(x) < 6 and y < -40:      # 시작 지점 시야 확보
+    if abs(x) < 12 and y < -42:     # 시작 지점 시야 확보
         return False
     return True
 
@@ -267,10 +270,13 @@ def tree(acc, x, y, z, s, dead=False):
     h = 3.2 * s
     acc.box(x, y, z + h / 2, 0.35 * s, 0.35 * s, h, 0, 0, rnd.uniform(0, 3), trunk)
     if dead:
-        for _ in range(4):
+        for _ in range(6):
             a = rnd.uniform(0, math.tau)
-            acc.box(x + math.cos(a) * 0.7 * s, y + math.sin(a) * 0.7 * s, z + h * rnd.uniform(0.6, 0.95),
-                    1.8 * s, 0.14 * s, 0.14 * s, 0, -rnd.uniform(0.4, 0.9), a, trunk)
+            up = rnd.uniform(0.7, 1.2)  # 위로 뻗은 가지
+            L_ = rnd.uniform(1.0, 1.8) * s
+            acc.box(x + math.cos(a) * math.cos(up) * L_ / 2, y + math.sin(a) * math.cos(up) * L_ / 2,
+                    z + h * rnd.uniform(0.55, 0.95) + math.sin(up) * L_ / 2,
+                    L_, 0.09 * s, 0.09 * s, 0, -up, a, trunk)
         return
     vs, fs = ico()
     for _ in range(rnd.randint(1, 3)):
@@ -337,8 +343,21 @@ def build_vegetation(coll, mat):
     acc.build("weeds", mat, coll)
 
 
+class _BoxToBatch:
+    """Acc.box 와 같은 호출로 베벨 상자를 BrickBatch 에 넣는다."""
+    def __init__(self):
+        self.bb = BrickBatch()
+
+    def box(self, cx, cy, cz, sx, sy, sz, rx, ry, rz, rgb):
+        self.bb.add(0, 0, M4((cx, cy, cz), (rx, ry, rz)), lin(rgb), rnd.random(),
+                    size_m=(round(sx, 2), round(sy, 2), round(sz, 2)))
+
+    def build(self, name, mat, coll):
+        return self.bb.build(name, brick_material(name + "_mat", ruin=1.0), coll)
+
+
 def build_walls_fences(coll, mat):
-    acc = Acc()
+    acc = _BoxToBatch()
     # 겹 1 경계 돌담 (곳곳이 무너짐), R1 자리는 비움
     pts = L.WALL1["pts"]
     gap = L.WALL1["gap"]
@@ -387,7 +406,24 @@ def build_walls_fences(coll, mat):
 
 
 # ---------------------------------------------------------------- 건물·잔해
-def plot1_blocks(acc, p):
+def M4(loc, rot):
+    m = Euler(rot).to_matrix().to_4x4()
+    m.translation = Vector(loc)
+    return np.array(m, dtype=np.float32)
+
+
+def add_box(bb, bx):
+    """massing 상자 → 실제 둥근 블록 (칸 크기 정보가 있으면) 또는 베벨 상자."""
+    cx, cy, cz, sx, sy, sz, rx, ry, rz, rgb = bx[:10]
+    meta = bx[10] if len(bx) > 10 else None
+    col = lin(desat(rgb))
+    if meta and abs(meta[2] - 1.0) < 1e-6:
+        bb.add(meta[0], meta[1], M4((cx, cy, cz), (rx, ry, rz)), col, rnd.random())
+    else:
+        bb.add(0, 0, M4((cx, cy, cz), (rx, ry, rz)), col, rnd.random(), size_m=(sx, sy, sz))
+
+
+def plot1_blocks(bb, p):
     sys.path.insert(0, str(ROOT / "blender"))
     from grid import GRID_LAYER_M, GRID_X_M, Block  # noqa
     import view_plot  # noqa
@@ -398,28 +434,27 @@ def plot1_blocks(acc, p):
     pl = M.Plot(p["c"], p["cells"], p["facing"], L.ground_z(*p["c"]), 1)
     for b in blocks:
         xs = [c[0] for c in b.cells()]; ys = [c[1] for c in b.cells()]
-        w, d = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
         moss = round(moss_amount(b, top) * 4) / 4
         lc = view_plot.aged_rgba(b.color, b.condition, moss, 0.0)
         rgb = tuple(c ** (1 / 2.2) for c in lc[:3])
-        pl.brick(min(xs), min(ys), b.layer, w, d, rgb)
-    for bx in pl.boxes:
-        acc.box(*bx[:9], desat(bx[9]))
+        cx, cy, cz = pl.world((min(xs) + max(xs) + 1) / 2, (min(ys) + max(ys) + 1) / 2, b.layer + 0.5)
+        key = "broken" if False else b.type
+        bb.add_kind(key, M4((cx, cy, cz - 0.001), (0, 0, pl.th + math.radians(b.rot))), lin(desat(rgb)), rnd.random())
     return len(blocks)
 
 
 def build_ruins(coll, mat):
-    acc = Acc()
+    bb = BrickBatch()
     report = []
     for p in L.PLOTS:
         if p["n"] == 1:
-            n = plot1_blocks(acc, p)
+            n = plot1_blocks(bb, p)
             report.append((1, n, 0))
             continue
         base = L.ground_z(*p["c"]) if p["n"] != 6 else 0.05
         pl = M.build(p, base)
         for bx in pl.boxes:
-            acc.box(*bx[:9], desat(bx[9]))
+            add_box(bb, bx)
         report.append((p["n"], len(pl.boxes), pl.removed))
     # 길막 잔해 R1, R2
     for r in L.RUBBLE:
@@ -428,21 +463,22 @@ def build_ruins(coll, mat):
         pl = M.Plot((x, y), (20, 20), 0, z, hash(r["id"]) % 1000)
         if r["id"] == "rubble_r2":  # 여울 징검돌
             for k in range(-4, 5):
-                acc.box(x + rnd.uniform(-0.3, 0.3), y + k * 0.9, -0.85, 0.7, 0.6, 0.35, 0, 0, rnd.uniform(0, 1),
-                        desat((0.5, 0.5, 0.48)))
+                bb.add(0, 0, M4((x + rnd.uniform(-0.3, 0.3), y + k * 0.9, -0.85), (0, 0, rnd.uniform(0, 1))),
+                       lin(desat((0.5, 0.5, 0.48))), rnd.random(), size_m=(0.7, 0.6, 0.35))
         for _ in range(r["blocks"]):
             a, d = rnd.uniform(0, math.tau), 3.2 * math.sqrt(rnd.random())
             h = (1 - d / 3.2) * 1.6 * rnd.random() ** 0.5
             pl.loose(10 + math.cos(a) * d / M.GX, 10 + math.sin(a) * d / M.GX, h,
                      rnd.choice([M.C["stone"], M.C["stone_dark"], M.C["wood_dark"], M.C["rust"]]))
         for bx in pl.boxes:
-            acc.box(*bx[:9], desat(bx[9]))
-    acc.build("ruins", mat, coll)
+            add_box(bb, bx)
+    print("블록 수", bb.count())
+    bb.build("ruins", brick_material("brick_ruin", ruin=1.0), coll)
     return report
 
 
 def build_signs(coll, mat):
-    acc = Acc()
+    acc = _BoxToBatch()
     for p in L.PLOTS:
         x, y = L.sign_pos(p)
         z = terrain(x, y)[0]

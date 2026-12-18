@@ -50,10 +50,22 @@ class Plot:
 
     # --- 기본 블록 ---------------------------------------------------------
     def brick(self, x, y, layer, w, d, rgb, h=1.0, tilt=(0.0, 0.0), dz=0.0):
-        """로컬 칸 (x,y) 최소 모서리, 크기 w×d 칸, 층 layer."""
+        """로컬 칸 (x,y) 최소 모서리, 크기 w×d 칸, 층 layer. 6칸 넘는 판은 4칸 블록으로 쪼갠다."""
+        if w > 6 and d <= 6:
+            for i in range(0, w, 4):
+                self.brick(x + i, y, layer, min(4, w - i), d, rgb, h, tilt, dz)
+            return
+        if d > 6:
+            for j in range(0, d, 4):
+                self.brick(x, y + j, layer, w, min(4, d - j), rgb, h, tilt, dz)
+            return
+        if w > 2 and d > 2:  # 2칸 넘는 정사각 판도 2칸 줄로
+            for j in range(0, d, 2):
+                self.brick(x, y + j, layer, w, min(2, d - j), rgb, h, tilt, dz)
+            return
         wx, wy, wz = self.world(x + w / 2, y + d / 2, layer + h / 2)
         self.boxes.append((wx, wy, wz + dz, w * GX - SEAM, d * GX - SEAM, h * GZ - SEAM,
-                           tilt[0], tilt[1], self.th, jitter(rgb, self.rnd)))
+                           tilt[0], tilt[1], self.th, jitter(rgb, self.rnd), (w, d, h)))
 
     def loose(self, x, y, z_m, rgb):
         """흩어진 블록: 임의 회전, 땅 위."""
@@ -62,7 +74,7 @@ class Plot:
         wx, wy, _ = self.world(x, y, 0)
         self.boxes.append((wx, wy, self.z0 + z_m + GZ / 2, w * GX, d * GX, GZ,
                            r.uniform(-0.5, 0.5), r.uniform(-0.5, 0.5), r.uniform(0, math.tau),
-                           jitter(rgb, r, 0.12)))
+                           jitter(rgb, r, 0.12), (w, d, 1.0)))
 
     # --- 폐허 프로필 ---------------------------------------------------------
     def ruin_profile(self, length, height, cuts=2, depth=0.6):
