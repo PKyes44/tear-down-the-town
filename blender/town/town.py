@@ -529,7 +529,7 @@ def setup_world():
     bg.inputs["Strength"].default_value = 1.1
     sc.world = w
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 2.6
+    sun.data.energy = 3.4
     sun.data.color = (1.0, 0.88, 0.72)
     sun.data.angle = math.radians(6)
     sun.rotation_euler = (math.radians(52), 0, math.radians(-35))  # 남서쪽 오후 해
@@ -545,6 +545,7 @@ CAMS = {
     "first": dict(pos=(0.6, -57, 1.6), target=(-2, 20, 6), lens=24),    # 시작 지점 1인칭 = 첫인상
     "aerial": dict(pos=(-38, -88, 42), target=(0, 8, 0), lens=30),      # 남서쪽 부감 3/4
     "workshop": dict(pos=(1.5, -4.5, 1.6), target=(-3, 30, 3), lens=24), # 광장 북쪽 끝 1인칭 → 잔해·강·교회
+    "street": dict(pos=(10.5, -15.5, 1.6), target=(22, -5, 2.2), lens=24),  # 잡화점 앞 1인칭 (블록 질감 확인)
     "top": dict(pos=(0, 0, 200), target=(0, 0, 0), lens=0),              # 정사영 평면
 }
 

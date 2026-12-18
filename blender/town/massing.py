@@ -112,7 +112,7 @@ class Plot:
                     self.removed += 1
                     continue
                 col = trim if (trim and (k == start_layer or (b - a) < 3)) else rgb
-                if r.random() < 0.08:
+                if r.random() < 0.03:
                     col = C["moss"] if k < 3 else C["wood_dark"]
                 if axis == "x":
                     self.brick(x0 + a, y0, k, b - a, 1, col)
