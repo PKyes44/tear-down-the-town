@@ -20,6 +20,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "blender" / "lib"))
 import layout as L  # noqa: E402
 import massing as M  # noqa: E402
+import vegetation as V  # noqa: E402
 import numpy as np  # noqa: E402
 from brick_batch import BrickBatch  # noqa: E402
 from look import brick_material  # noqa: E402
@@ -77,6 +78,9 @@ class Acc:
             for poly, c in zip(me.polygons, self.col):
                 flat.extend(c * poly.loop_total)
             attr.data.foreach_set("color", flat)
+        for an, vals in getattr(self, "vattrs", {}).items():
+            at = me.attributes.new(an, "FLOAT", "POINT")
+            at.data.foreach_set("value", vals)
         me.materials.append(mat)
         me.update()
         ob = bpy.data.objects.new(name, me)
@@ -172,7 +176,37 @@ def terrain(x, y):
         col = mix((0.33, 0.30, 0.25), col, smooth((rd - hw) / 1.5))
     if edge > 0:
         col = mix(col, (0.30, 0.30, 0.20), smooth(edge / 6))
+    # 풀밭 아래 흙은 어둡고 푸르스름하게 (풀 사이 틈이 맨땅처럼 안 보이게)
+    t_dense = veg_density(x, y)[0]
+    col = mix(col, (0.27, 0.30, 0.16), 0.7 * t_dense)
     return z, col
+
+
+VEG_ATTRS = ("g_tall", "g_short", "fern", "flower", "bush")
+
+
+def veg_density(x, y):
+    """식생 밀도 0..1 (지형 꼭짓점 속성 → 지오메트리 노드 흩뿌리기)."""
+    rd = road_dist(x, y)
+    rv = poly_dist(x, y, L.RIVER["centerline"]) - L.RIVER["width_m"] / 2
+    wx, wy = L.WORKSHOP["center"]
+    sq = math.hypot(x - wx, y - wy) - L.WORKSHOP["square_r_m"]
+    open_ = smooth((rd - 0.15) / 1.6) * smooth((sq + 0.5) / 2.5) * smooth((rv - 0.2) / 0.8)
+    def nz(sx, k):
+        return noise.noise(Vector((x * sx, y * sx, k)))
+    edge = max(abs(x), abs(y)) - L.MAP_HALF_M
+    tall = open_ * min(1.0, max(0.0, 0.55 + 0.7 * nz(0.11, 3.0)))
+    if 0 < rv < 2.0:
+        tall = max(tall, 0.9)  # 강둑 갈대
+    if edge > 4:
+        tall *= 0.3
+    short = min(1.0, 0.3 + 0.7 * open_) * smooth((rv + 0.3) / 0.6) * smooth((sq + 2.5) / 2.0)
+    if rd < 0:
+        short = 0.12 * smooth((rd + 1.6) / 1.2) * smooth((sq + 2.5) / 2.0)
+    fern = smooth((rd - 0.5) / 1.5) * smooth((nz(0.2, 7.0) - 0.1) / 0.3) * smooth((rv - 0.5) / 1.0)
+    flower = open_ * smooth((nz(0.14, 11.0) - 0.2) / 0.2)
+    bush = open_ * smooth((nz(0.08, 13.0) - 0.25) / 0.2)
+    return (tall, short, fern, flower, bush)
 
 
 def build_terrain(coll, mat):
@@ -186,11 +220,14 @@ def build_terrain(coll, mat):
             zs[i, j], cs[i, j] = terrain(x, y)
     idx = {}
     acc.vcol = []
+    acc.vattrs = {k: [] for k in VEG_ATTRS}
     for j in range(N + 1):
         for i in range(N + 1):
             idx[i, j] = len(acc.v)
             acc.v.append((-H + i * step, -H + j * step, zs[i, j]))
             acc.vcol.append(lin(desat(cs[i, j], 0.15)) + (1.0,))
+            for k, val in zip(VEG_ATTRS, veg_density(-H + i * step, -H + j * step)):
+                acc.vattrs[k].append(val)
     for j in range(N):
         for i in range(N):
             acc.f.append((idx[i, j], idx[i + 1, j], idx[i + 1, j + 1], idx[i, j + 1]))
@@ -199,6 +236,8 @@ def build_terrain(coll, mat):
     ob = acc.build("terrain", mat, coll)
     for poly in ob.data.polygons:
         poly.use_smooth = True
+    global TERRAIN
+    TERRAIN = ob
     # 바깥 산 (극좌표 고리)
     acc = Acc()
     acc.vcol = []
@@ -304,7 +343,7 @@ def build_vegetation(coll, mat):
         x, y = rnd.uniform(-84, 84), rnd.uniform(-84, 84)
         e = max(abs(x), abs(y))
         inside = e < 54
-        if inside and rnd.random() > 0.08:
+        if inside:          # 마을 안 나무는 vegetation.py 로
             continue
         if not free_spot(x, y, 3.0):
             continue
@@ -317,30 +356,8 @@ def build_vegetation(coll, mat):
         else:
             tree(acc, x, y, z, s, dead=rnd.random() < 0.08)
     acc.build("trees", mat, coll)
-    # 잡초: 부지 패드와 길가, 빈터에 무성하게
-    acc = Acc()
-    def tuft(x, y, s=1.0):
-        z, _ = terrain(x, y)
-        c = desat(rnd.choice([(0.52, 0.52, 0.28), (0.45, 0.48, 0.25), (0.60, 0.55, 0.33)]), 0.2)
-        for _ in range(3):
-            a = rnd.uniform(0, math.tau)
-            h = rnd.uniform(0.25, 0.6) * s
-            ox, oy = math.cos(a) * 0.08, math.sin(a) * 0.08
-            acc.add([(x + ox - 0.04, y + oy, z), (x + ox + 0.04, y + oy, z), (x + ox * 3, y + oy * 3, z + h)],
-                    [(0, 1, 2)], c)
-            acc.add([(x + ox, y + oy - 0.04, z), (x + ox, y + oy + 0.04, z), (x + ox * 3, y + oy * 3, z + h)],
-                    [(0, 1, 2)], c)
-    for p in L.PLOTS:
-        x0, y0, x1, y1 = L.plot_rect(p)
-        for _ in range(int((x1 - x0) * (y1 - y0) * 0.5)):
-            tuft(rnd.uniform(x0 - 1.5, x1 + 1.5), rnd.uniform(y0 - 1.5, y1 + 1.5), 1.3)
-    for _ in range(16000):
-        x, y = rnd.uniform(-60, 60), rnd.uniform(-60, 60)
-        rd = road_dist(x, y)
-        if rd < 0.2 and rnd.random() > 0.08:   # 길 위에도 드문드문 (방치된 길)
-            continue
-        tuft(x, y, 1.0 if rd > 1.5 else 0.7)
-    acc.build("weeds", mat, coll)
+    build_town_plants(coll)
+
 
 
 class _BoxToBatch:
@@ -354,6 +371,40 @@ class _BoxToBatch:
 
     def build(self, name, mat, coll):
         return self.bb.build(name, brick_material(name + "_mat", ruin=1.0), coll)
+
+
+def build_town_plants(coll):
+    """마을 안 풀밭·덤불·꽃·고사리 (지오메트리 노드) + 나무 (변형 템플릿 링크 복제)."""
+    vm = V.veg_material()
+    def tcol(name, accs):
+        return V.template_collection(name, [a.mesh(f"{name}_{i}", vm) for i, a in enumerate(accs)])
+    tall = tcol("t_grass_tall", [V.grass_clump(100 + i, True) for i in range(6)])
+    short = tcol("t_grass_short", [V.grass_clump(200 + i, False) for i in range(5)])
+    ferns = tcol("t_fern", [V.fern(300 + i) for i in range(3)])
+    flowers = tcol("t_flower", [V.flower_patch(400 + i) for i in range(6)])
+    bushes = tcol("t_bush", [V.bush(500 + i) for i in range(4)])
+    V.scatter("veg_grass_tall", TERRAIN, "g_tall", 5.5, tall, (0.75, 1.25), 1, coll)
+    V.scatter("veg_grass_short", TERRAIN, "g_short", 9.0, short, (0.7, 1.3), 2, coll)
+    V.scatter("veg_fern", TERRAIN, "fern", 0.5, ferns, (0.7, 1.3), 3, coll)
+    V.scatter("veg_flower", TERRAIN, "flower", 1.0, flowers, (0.8, 1.2), 4, coll)
+    V.scatter("veg_bush", TERRAIN, "bush", 0.1, bushes, (0.7, 1.4), 5, coll)
+    kinds = {"spruce": [V.spruce(600 + i).mesh(f"spruce_{i}", vm) for i in range(4)],
+             "broad": [V.broadleaf(700 + i).mesh(f"broad_{i}", vm) for i in range(4)],
+             "dead": [V.dead_tree(800 + i).mesh(f"dead_{i}", vm) for i in range(4)]}
+    placed = 0
+    tries = 0
+    while placed < 46 and tries < 4000:
+        tries += 1
+        x, y = rnd.uniform(-56, 56), rnd.uniform(-56, 56)
+        if not free_spot(x, y, 3.5):
+            continue
+        k = rnd.choices(["spruce", "broad", "dead"], [0.42, 0.36, 0.22])[0]
+        ob = bpy.data.objects.new(f"tree_{k}_{placed}", rnd.choice(kinds[k]))
+        ob.location = (x, y, terrain(x, y)[0])
+        ob.rotation_euler = (0, 0, rnd.uniform(0, math.tau))
+        ob.scale = (rnd.uniform(0.85, 1.2),) * 3
+        coll.objects.link(ob)
+        placed += 1
 
 
 def build_walls_fences(coll, mat):
@@ -546,6 +597,7 @@ CAMS = {
     "aerial": dict(pos=(-38, -88, 42), target=(0, 8, 0), lens=30),      # 남서쪽 부감 3/4
     "workshop": dict(pos=(1.5, -4.5, 1.6), target=(-3, 30, 3), lens=24), # 광장 북쪽 끝 1인칭 → 잔해·강·교회
     "street": dict(pos=(10.5, -15.5, 1.6), target=(22, -5, 2.2), lens=24),  # 잡화점 앞 1인칭 (블록 질감 확인)
+    "meadow": dict(pos=(-9.0, -20.0, 1.6), target=(-24, -8, 1.2), lens=26),  # 빵집 앞 풀밭 1인칭 (식생 확인)
     "top": dict(pos=(0, 0, 200), target=(0, 0, 0), lens=0),              # 정사영 평면
 }
 
