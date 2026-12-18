@@ -1,0 +1,49 @@
+{
+ "plot": 3,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
+ "ring": 1,
+ "name": "빵집",
+ "target_blocks": 2440,
+ "footprint": [
+  58,
+  52
+ ],
+ "grid_origin": [
+  -19.06,
+  -14.51
+ ],
+ "grid_origin_unit": "m",
+ "center_m": [
+  -24,
+  -9
+ ],
+ "facing": 90,
+ "base_z_m": 0.0,
+ "sign_m": [
+  -18.06,
+  -9.0
+ ],
+ "walk_from_workshop_m": 18.3,
+ "unlock_tool": "cart",
+ "opens_path_to": [],
+ "cam_before_after": {
+  "pos": [
+   -8.43,
+   -0.44,
+   5.45
+  ],
+  "rot": [
+   79.01,
+   0.0,
+   -241.19
+  ],
+  "target": [
+   -24,
+   -9,
+   2.0
+  ],
+  "fov": 50
+ }
+}

@@ -504,6 +504,11 @@ def build_ruins(coll, mat):
             add_box(bb, bx)
         report.append((p["n"], len(pl.boxes), pl.removed))
     # 길막 잔해 R1, R2
+    # 여울 징검돌
+    fx, fy = L.FORD
+    for k in range(-5, 6):
+        bb.add(0, 0, M4((fx + rnd.uniform(-0.3, 0.3), fy + k * 0.8, -0.85), (0, 0, rnd.uniform(0, 1))),
+               lin(desat((0.5, 0.5, 0.48))), rnd.random(), size_m=(0.7, 0.6, 0.35))
     for r in L.RUBBLE:
         x, y = r["at"]
         z = terrain(x, y)[0] if r["id"] == "rubble_r1" else -0.7

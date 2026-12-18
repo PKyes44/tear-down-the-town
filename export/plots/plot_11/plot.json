@@ -1,0 +1,49 @@
+{
+ "plot": 11,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
+ "ring": 3,
+ "name": "풍차",
+ "target_blocks": 3892,
+ "footprint": [
+  60,
+  60
+ ],
+ "grid_origin": [
+  -44.3,
+  22.3
+ ],
+ "grid_origin_unit": "m",
+ "center_m": [
+  -50,
+  28
+ ],
+ "facing": 90,
+ "base_z_m": 0.473,
+ "sign_m": [
+  -43.3,
+  28.0
+ ],
+ "walk_from_workshop_m": 58.9,
+ "unlock_tool": null,
+ "opens_path_to": [],
+ "cam_before_after": {
+  "pos": [
+   -34.03,
+   36.78,
+   6.06
+  ],
+  "rot": [
+   78.86,
+   0.0,
+   -241.19
+  ],
+  "target": [
+   -50,
+   28,
+   2.47
+  ],
+  "fov": 50
+ }
+}

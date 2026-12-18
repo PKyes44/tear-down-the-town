@@ -1,0 +1,49 @@
+{
+ "plot": 2,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
+ "ring": 1,
+ "name": "장작 헛간·목공소",
+ "target_blocks": 1952,
+ "footprint": [
+  54,
+  46
+ ],
+ "grid_origin": [
+  13.63,
+  -25.87
+ ],
+ "grid_origin_unit": "m",
+ "center_m": [
+  18,
+  -31
+ ],
+ "facing": 270,
+ "base_z_m": 0.0,
+ "sign_m": [
+  12.63,
+  -31.0
+ ],
+ "walk_from_workshop_m": 22.8,
+ "unlock_tool": "lever",
+ "opens_path_to": [],
+ "cam_before_after": {
+  "pos": [
+   3.23,
+   -39.13,
+   5.17
+  ],
+  "rot": [
+   79.35,
+   0.0,
+   -61.19
+  ],
+  "target": [
+   18,
+   -31,
+   2.0
+  ],
+  "fov": 50
+ }
+}

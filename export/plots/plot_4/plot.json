@@ -1,0 +1,49 @@
+{
+ "plot": 4,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
+ "ring": 1,
+ "name": "잡화점",
+ "target_blocks": 3892,
+ "footprint": [
+  72,
+  62
+ ],
+ "grid_origin": [
+  18.11,
+  0.84
+ ],
+ "grid_origin_unit": "m",
+ "center_m": [
+  24,
+  -6
+ ],
+ "facing": 270,
+ "base_z_m": 0.0,
+ "sign_m": [
+  17.11,
+  -6.0
+ ],
+ "walk_from_workshop_m": 18.1,
+ "unlock_tool": "mallet",
+ "opens_path_to": [],
+ "cam_before_after": {
+  "pos": [
+   5.64,
+   -16.1,
+   6.43
+  ],
+  "rot": [
+   78.07,
+   0.0,
+   -61.19
+  ],
+  "target": [
+   24,
+   -6,
+   2.0
+  ],
+  "fov": 50
+ }
+}

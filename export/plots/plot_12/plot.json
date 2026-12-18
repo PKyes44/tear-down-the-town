@@ -1,0 +1,49 @@
+{
+ "plot": 12,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
+ "ring": 3,
+ "name": "돌 교회·종탑",
+ "target_blocks": 14603,
+ "footprint": [
+  110,
+  150
+ ],
+ "grid_origin": [
+  -10.45,
+  26.75
+ ],
+ "grid_origin_unit": "m",
+ "center_m": [
+  0,
+  41
+ ],
+ "facing": 180,
+ "base_z_m": 5.244,
+ "sign_m": [
+  0.0,
+  25.75
+ ],
+ "walk_from_workshop_m": 37.8,
+ "unlock_tool": null,
+ "opens_path_to": [],
+ "cam_before_after": {
+  "pos": [
+   18.66,
+   7.08,
+   17.12
+  ],
+  "rot": [
+   75.69,
+   0.0,
+   28.81
+  ],
+  "target": [
+   0,
+   41,
+   7.24
+  ],
+  "fov": 50
+ }
+}

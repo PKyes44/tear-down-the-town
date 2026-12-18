@@ -157,3 +157,9 @@
 - 사용자 "블록 개별 질감이 고급지지 못하다" + 레퍼런스(질감 방향만) → blender/lib/look.py brick_material. 2026-12-17 "거친 제재목 결"을 대체.
 - 값: 거칠기 0.55~0.68, specular 0.28, sheen 0.18, SSS 0.04, 블록마다 hue ±0.015·채도 ±7%·명도 0.93~1.05, 큰 얼룩 ±5% + 세로로 늘인 붓결 ±5%, 범프 0.15, 닳은 모서리 밝게(재건 0.4 / 폐허 0.75), 틈 AO 0.72~1. 폐허(ruin=1): 채도 −30%, 1.2 m 아래 때, 윗면 이끼.
 - 룩데브 renders/lookdev/brick_{before,clean,ruin}.png. Godot 블록 셰이더도 이 값으로 맞출 것.
+
+## 2026-12-18 길막 잔해 삭제 (사용자 결정, CLAUDE.md 1장 변경)
+- 겹 사이 길막 잔해 R1·R2 없음. 세 겹 모두 처음부터 걸어서 간다. 돌담은 장식, 강은 여울 징검다리.
+- 부지 순서는 공구 해금(부지 완성)과 스킬 단계 개방(부지 4/8/12)으로만 이끈다. plot.json opens_path_to = [].
+- 마을 배치 확정: design/TOWN.md, blender/town/layout.py. plot.json 2~12 뼈대 = blender/town/export_plots.py. 계절 = 초가을.
+- MVP rubble_1(마구간 앞 회색 60개)은 아직 남아 있음 — 처리 여부 사용자 확인 필요.
