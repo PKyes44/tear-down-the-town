@@ -41,6 +41,14 @@ def _upgrade_material(m):
     if bsdf is None:
         return
     base = tuple(m.diffuse_color)
+    if m.name.startswith("glass"):  # 유리 블록 (부지 10~): 맑은 반투명, 폐허는 뿌옇게
+        clean = m.name.startswith("glass_ok_0.0")
+        bsdf.inputs["Base Color"].default_value = base
+        bsdf.inputs["Roughness"].default_value = 0.05 if clean else 0.35
+        bsdf.inputs["Transmission Weight"].default_value = 0.85 if clean else 0.55
+        bsdf.inputs["IOR"].default_value = 1.2
+        m["_looked"] = True
+        return
     bsdf.inputs["Roughness"].default_value = MAT_ROUGH
     bsdf.inputs["Specular IOR Level"].default_value = MAT_SPEC
     if "Subsurface Weight" in bsdf.inputs:

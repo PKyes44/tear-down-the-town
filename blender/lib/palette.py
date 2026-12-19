@@ -13,6 +13,7 @@ BRICK_COLORS = {
     "blue": "#6F93B8",    # [초안]
     "yellow": "#E3C15A",  # [초안]
     "white": "#F4F2EC",   # [초안]
+    "glass": "#BFE0E6",   # 유리 (부지 10부터, 반투명 재질. 도색 대상 아님) [초안]
 }
 
 COLOR_NAMES = frozenset(BRICK_COLORS)
