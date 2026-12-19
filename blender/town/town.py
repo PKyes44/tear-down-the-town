@@ -156,6 +156,19 @@ def terrain(x, y):
             z = pz * (1 - t) + z * t
     # 강
     rd = poly_dist(x, y, L.RIVER["centerline"])
+    if 6 in DATA_PLOTS:  # 다리 양끝 둑을 다리 바닥 높이로 (물길은 그대로)
+        p6 = next(p for p in L.PLOTS if p["n"] == 6)
+        x0, y0, x1, y1 = L.plot_rect(p6)
+        dd = math.hypot(max(x0 - 1 - x, 0, x - x1 - 1), max(y0 - 1 - y, 0, y - y1 - 1))
+        k = (1 - smooth(dd / 3.0)) * smooth((rd - L.RIVER["width_m"] / 2 - 0.2) / 0.8)
+        if k > 0:
+            bz = L.ground_z(*p6["c"]) - 0.02
+            z_after_river = None
+            BRIDGE_BANK = (k, bz)
+        else:
+            BRIDGE_BANK = None
+    else:
+        BRIDGE_BANK = None
     hw = L.RIVER["width_m"] / 2
     if rd < hw + 4:
         bank = min(z, L.RIVER["bank_m"]) if rd > hw else L.RIVER["bank_m"]
@@ -163,6 +176,9 @@ def terrain(x, y):
             z = L.RIVER["bed_m"] + (L.RIVER["bank_m"] - L.RIVER["bed_m"]) * smooth(rd / hw) ** 2
         else:
             z = bank * (1 - smooth((rd - hw) / 4)) + z * smooth((rd - hw) / 4)
+    if BRIDGE_BANK:
+        k_, bz_ = BRIDGE_BANK
+        z = z * (1 - k_) + bz_ * k_
     # 색
     n1 = noise.noise(Vector((x * 0.08, y * 0.08, 2.0)))
     n2 = noise.noise(Vector((x * 0.4, y * 0.4, 5.0)))
@@ -524,6 +540,18 @@ def plot_data_blocks(bb_ruin, bb_new, p):
         data = json.loads((d / "old.json").read_text(encoding="utf-8"))
         blocks = [Block.from_dict(x) for x in data["blocks"]]
     top = max(b.layer for b in blocks)
+    # 블록 아닌 기초 (부지 6 돌 교대·교각 등): plot.json foundations, 로컬 칸 포함 범위
+    pj = d / "plot.json"
+    if pj.exists():
+        for fd in json.loads(pj.read_text(encoding="utf-8")).get("foundations", {}).values():
+            if not isinstance(fd, dict):
+                continue
+            x0, y0, x1, y1 = fd["cells"]
+            z0, z1 = fd["z_m"]
+            cx, cy, _ = pl.world((x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2, 0)
+            bb_ruin.add(0, 0, M4((cx, cy, pl.z0 + (z0 + z1) / 2), (0, 0, pl.th)),
+                        lin(desat((0.55, 0.55, 0.52))), rnd.random(),
+                        size_m=(round((x1 - x0 + 1) * M.GX, 2), round((y1 - y0 + 1) * M.GX, 2), round(z1 - z0, 2)))
     for b in blocks:
         xs = [c[0] for c in b.cells()]; ys = [c[1] for c in b.cells()]
         if STATE == "after":
@@ -656,6 +684,7 @@ CAMS = {
     "workshop": dict(pos=(1.5, -4.5, 1.6), target=(-3, 30, 3), lens=24), # 광장 북쪽 끝 1인칭 → 잔해·강·교회
     "street": dict(pos=(10.5, -15.5, 1.6), target=(22, -5, 2.2), lens=24),  # 잡화점 앞 1인칭 (블록 질감 확인)
     "meadow": dict(pos=(-9.0, -20.0, 1.6), target=(-24, -8, 1.2), lens=26),  # 빵집 앞 풀밭 1인칭 (식생 확인)
+    "bridge": dict(pos=(3.5, 9.0, 2.6), target=(16, 19, 0.2), lens=24),     # 부지 6 다리·둑 확인
     "top": dict(pos=(0, 0, 200), target=(0, 0, 0), lens=0),              # 정사영 평면
 }
 
