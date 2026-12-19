@@ -1,8 +1,44 @@
 {
  "plot": 6,
- "supply": {},
- "variants": [],
- "self_sufficient_A": null,
+ "supply": {
+  "1x1:brown": 84,
+  "1x1:gray": 59,
+  "1x1:green": 172,
+  "1x1:white": 4,
+  "1x1:yellow": 57,
+  "1x2:brown": 612,
+  "1x2:gray": 767,
+  "1x2:green": 27,
+  "1x2:white": 106,
+  "1x3:brown": 210,
+  "1x3:gray": 303,
+  "1x3:white": 10,
+  "1x4:brown": 150,
+  "1x4:gray": 17,
+  "1x6:brown": 126,
+  "1x6:gray": 13,
+  "1x6:white": 2,
+  "2x2:brown": 50,
+  "2x2:gray": 234,
+  "2x2:green": 18,
+  "2x2:white": 160,
+  "2x3:brown": 18,
+  "2x3:gray": 150,
+  "2x3:white": 14,
+  "2x4:brown": 35,
+  "2x4:gray": 128,
+  "2x4:green": 10,
+  "2x4:white": 19,
+  "2x6:gray": 39,
+  "2x6:white": 37,
+  "column:white": 12,
+  "slope12:red": 1058,
+  "slope:red": 167
+ },
+ "variants": [
+  "A"
+ ],
+ "self_sufficient_A": true,
  "ring": 2,
  "name": "지붕 덮인 다리",
  "target_blocks": 4868,
@@ -45,5 +81,60 @@
    2.04
   ],
   "fov": 50
+ },
+ "foundations": {
+  "_note": "블록 아님. 물 위 다리 바닥(0단)을 받치는 돌 교대·교각 (부지 로컬 칸, 포함 범위). z_m = 부지 바닥(base_z_m) 기준 아래위 (m). 해체 대상 아님.",
+  "abutment_s": {
+   "kind": "abutment",
+   "cells": [
+    3,
+    9,
+    30,
+    16
+   ],
+   "z_m": [
+    -1.7,
+    0.0
+   ]
+  },
+  "pier_1": {
+   "kind": "pier",
+   "cells": [
+    3,
+    27,
+    30,
+    30
+   ],
+   "z_m": [
+    -1.7,
+    0.0
+   ]
+  },
+  "pier_2": {
+   "kind": "pier",
+   "cells": [
+    3,
+    39,
+    30,
+    42
+   ],
+   "z_m": [
+    -1.7,
+    0.0
+   ]
+  },
+  "abutment_n": {
+   "kind": "abutment",
+   "cells": [
+    3,
+    53,
+    30,
+    60
+   ],
+   "z_m": [
+    -1.7,
+    0.0
+   ]
+  }
  }
 }
