@@ -25,6 +25,10 @@ import numpy as np  # noqa: E402
 from brick_batch import BrickBatch  # noqa: E402
 from look import brick_material  # noqa: E402
 
+import os  # noqa: E402
+FULL_DIR = os.environ.get("TDT_FULL")          # 부지별 실제 블록 데이터 폴더 (plot_<n>/{old,new_A}.json)
+STATE = os.environ.get("TDT_STATE", "before")  # before = 폐허(old), after = 재건(new_A)
+DATA_PLOTS = {p["n"] for p in L.PLOTS if FULL_DIR and (Path(FULL_DIR) / f"plot_{p['n']}" / "old.json").exists()}
 RUIN_DESAT = 0.22          # 미완성 구역 채도 낮춤 (CLAUDE.md 12장)
 SKY = (0.62, 0.68, 0.74)   # 흐린 오후 하늘 (sRGB)
 rnd = random.Random(7)
@@ -207,6 +211,16 @@ def veg_density(x, y):
     flower = open_ * smooth((nz(0.14, 11.0) - 0.2) / 0.2)
     bush = open_ * smooth((nz(0.08, 13.0) - 0.25) / 0.2)
     forest = smooth((edge - 1.0) / 5.0) * smooth((rd - 2.0) / 2.0)
+    if STATE == "after":  # 재건된 부지 마당은 풀을 깎고 꽃을 둔다
+        for p in L.PLOTS:
+            if p["n"] not in DATA_PLOTS:
+                continue
+            x0, y0, x1, y1 = L.plot_rect(p)
+            dd = math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1))
+            k = 1 - smooth(dd / 2.5)
+            tall *= 1 - k
+            flower = max(flower, 0.6 * k * (0.5 + 0.5 * nz(0.5, 17.0)))
+            short = max(short * (1 - k), 0.5 * k)
     if edge > 0:
         fern = max(fern, 0.8 * forest)
         bush = max(bush, 0.6 * forest)
@@ -490,10 +504,51 @@ def plot1_blocks(bb, p):
     return len(blocks)
 
 
+def plot_data_blocks(bb_ruin, bb_new, p):
+    """TDT_FULL 의 실제 블록 데이터로 부지를 채운다. 데이터가 없으면 None."""
+    if not FULL_DIR:
+        return None
+    d = Path(FULL_DIR) / f"plot_{p['n']}"
+    if not (d / "old.json").exists():
+        return None
+    sys.path.insert(0, str(ROOT / "blender"))
+    from grid import Block  # noqa
+    import view_plot  # noqa
+    from aging import moss_amount  # noqa
+    view_plot.BRICK_COLORS.setdefault("glass", "#BFE0E6")   # 부지 10 초안 색 (프리뷰용)
+    pl = M.Plot(p["c"], p["cells"], p["facing"], L.ground_z(*p["c"]), p["n"])
+    if STATE == "after":
+        data = json.loads((d / "new_A.json").read_text(encoding="utf-8"))
+        blocks = [Block(s_["i"], s_["type"], s_["color"], tuple(s_["pos"]), s_.get("rot", 0)) for s_ in data["steps"]]
+    else:
+        data = json.loads((d / "old.json").read_text(encoding="utf-8"))
+        blocks = [Block.from_dict(x) for x in data["blocks"]]
+    top = max(b.layer for b in blocks)
+    for b in blocks:
+        xs = [c[0] for c in b.cells()]; ys = [c[1] for c in b.cells()]
+        if STATE == "after":
+            h = view_plot.BRICK_COLORS[b.color].lstrip("#")
+            col = lin(tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+            bb = bb_new
+        else:
+            moss = round(moss_amount(b, top) * 4) / 4
+            lc = view_plot.aged_rgba(b.color, b.condition, moss, 0.0)
+            col = lin(desat(tuple(c ** (1 / 2.2) for c in lc[:3])))
+            bb = bb_ruin
+        cx, cy, cz = pl.world((min(xs) + max(xs) + 1) / 2, (min(ys) + max(ys) + 1) / 2, b.layer + 0.5)
+        bb.add_kind(b.type, M4((cx, cy, cz - 0.001), (0, 0, pl.th + math.radians(b.rot))), col, rnd.random())
+    return len(blocks)
+
+
 def build_ruins(coll, mat):
     bb = BrickBatch()
+    bb_new = BrickBatch()
     report = []
     for p in L.PLOTS:
+        n_data = plot_data_blocks(bb, bb_new, p)
+        if n_data is not None:
+            report.append((p["n"], n_data, "data"))
+            continue
         if p["n"] == 1:
             n = plot1_blocks(bb, p)
             report.append((1, n, 0))
@@ -524,8 +579,10 @@ def build_ruins(coll, mat):
                      rnd.choice([M.C["stone"], M.C["stone_dark"], M.C["wood_dark"], M.C["rust"]]))
         for bx in pl.boxes:
             add_box(bb, bx)
-    print("블록 수", bb.count())
+    print("블록 수", bb.count(), "+ 재건", bb_new.count())
     bb.build("ruins", brick_material("brick_ruin", ruin=1.0), coll)
+    if bb_new.count():
+        bb_new.build("rebuilt", brick_material("brick_new", ruin=0.0), coll)
     return report
 
 
@@ -574,14 +631,14 @@ def setup_world():
     nt.links.new(tc.outputs["Generated"], sep.inputs[0])
     nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
     ramp.color_ramp.elements[0].position = 0.5
-    ramp.color_ramp.elements[0].color = lin(SKY) + (1,)
+    ramp.color_ramp.elements[0].color = lin(SKY if STATE != "after" else (0.58, 0.72, 0.88)) + (1,)
     ramp.color_ramp.elements[1].position = 0.85
     ramp.color_ramp.elements[1].color = lin((0.50, 0.58, 0.68)) + (1,)
     nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
     bg.inputs["Strength"].default_value = 1.1
     sc.world = w
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 3.4
+    sun.data.energy = 3.4 if STATE != "after" else 4.2
     sun.data.color = (1.0, 0.88, 0.72)
     sun.data.angle = math.radians(6)
     sun.rotation_euler = (math.radians(52), 0, math.radians(-35))  # 남서쪽 오후 해
