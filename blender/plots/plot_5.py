@@ -415,8 +415,128 @@ def report(steps):
     print("종류:", dict(t.most_common()))
 
 
+# ----------------------------------------------------------------------------------------------
+def _rests(g, b):
+    if b.layer == 0:
+        return True
+    for x, y in b.bottom_contact():
+        o = g.occ.get((x, y, b.layer - 1))
+        if o is not None and (x, y) in g.blocks[o].top_contact():
+            return True
+    return False
+
+
+def drop_hanging(g):
+    """받침을 잃은 블록을 뺀다 (실제라면 떨어졌을 것). 빠진 블록 목록."""
+    out = []
+    while True:
+        hang = [i for i, b in g.blocks.items() if not _rests(g, b)]
+        if not hang:
+            return out
+        for i in hang:
+            out.append(g.remove(i))
+
+
+def place_in(g, blocks, region, rnd, max_layer=3):
+    """블록들을 region 칸 위에 떨어진 채로 놓는다 (같은 id·종류·색). 못 놓은 것 목록."""
+    region = sorted(region)
+    failed = []
+    for b in blocks:
+        done = False
+        for L in range(0, max_layer + 1):
+            for _ in range(150):
+                mx, my = rnd.choice(region)
+                nb = Block(b.id, b.type, b.color, (mx, my, L), rnd.choice((0, 90, 180, 270)))
+                cells = nb.cells()
+                if not all(0 <= x < FW and 0 <= y < FD for x, y in cells):
+                    continue
+                if any((x, y, L) in g.occ for x, y in cells) or not _rests(g, nb):
+                    continue
+                g.place(nb); done = True
+                break
+            if done:
+                break
+        if not done:
+            failed.append(b)
+    return failed
+
+
+def ruin(new_steps):
+    """폐허 = 재건 A 블록 집합을 무너뜨린 것. 블록은 사라지지 않고 자리만 바뀐다."""
+    g = Grid()
+    for b in new_steps:
+        g.place(Block(b.id, b.type, b.color, b.pos, b.rot))
+    orig = {b.id: b for b in new_steps}
+    rnd = random.Random(AGING_SEED)
+    xa, xb = WX0, WX0 + 3
+    cz = (HUB_L + 0.5) * CELL_PER_LAYER
+    wheel_pieces, flume_pieces = [], []
+
+    # 1) 물레바퀴: 앞쪽 위 1/3 (테·살·물받이) 부서짐
+    for b in sorted(list(g.blocks.values()), key=lambda b: -b.layer):
+        if not all(xa <= x <= xb for x, _ in b.cells()) or b.layer == 0:
+            continue
+        ys = [y for _, y in b.cells()]
+        dy = sum(ys) / len(ys) + 0.5 - WYC
+        dz = (b.layer + 0.5) * CELL_PER_LAYER - cz
+        a = math.degrees(math.atan2(dz, dy)) % 360
+        if 95 <= a <= 235 and math.hypot(dy, dz) > 2.5:
+            wheel_pieces.append(g.remove(b.id))
+    # 2) 수로: 가운데 교각 하나 무너짐 -> 그 위 아치·수로 판이 떨어진다
+    yb = int(WYC) + int(R_OUT) + 2
+    piers = list(range(yb, FD - 1, 6))
+    mid = piers[len(piers) // 2]
+    for b in sorted(list(g.blocks.values()), key=lambda b: -b.layer):
+        if all(xa <= x <= xb and mid <= y <= mid + 1 for x, y in b.cells()) and b.layer >= 2:
+            flume_pieces.append(g.remove(b.id))
+    flume_pieces += drop_hanging(g)
+    # 3) 본채: 무너진 북동(정면 오른쪽) 모서리, 지붕 구멍, 흩어진 빈 자리
+    p = aging.AgingParams(seed=AGING_SEED, fallen_ratio=0.0)
+    p.collapse_corners = 1
+    p.collapse_depth = 14
+    p.roof_holes = 3
+    p.roof_hole_r = 4.0
+    p.holes = 0.05
+    removed = aging.ruin(g, p, (X0, Y0, X1, Y1), (FW, FD))
+    removed += drop_hanging(g)
+    # 4) 떨어진 블록: 바퀴·수로 조각은 방수로와 수로 밑, 나머지는 집 둘레 마당
+    race = {(x, y) for x in range(X1 + 1, FW) for y in range(int(WYC) - 8, int(WYC) + 8)}
+    under = {(x, y) for x in range(X1 + 1, FW) for y in range(mid - 6, mid + 8)}
+    near = {(x, y) for x in range(0, FW) for y in range(0, FD)
+            if not (X0 <= x <= X1 and Y0 <= y <= Y1)
+            and min(abs(x - X0), abs(x - X1), abs(y - Y0), abs(y - Y1)) <= 7}
+    fail = place_in(g, wheel_pieces, race, rnd, 3)
+    fail += place_in(g, flume_pieces, under | race, rnd, 3)
+    ids = {b.id for b in g.blocks.values()}
+    rest = [orig[i] for i in orig if i not in ids and orig[i] not in fail]
+    fail = place_in(g, fail + rest, near, rnd, 4)
+    if fail:
+        fail = aging.place_fallen(g, fail, (X0, Y0, X1, Y1), (FW, FD), rnd, max_layer=6)
+    if fail:
+        raise SystemExit(f"떨어진 블록 {len(fail)}개를 놓을 자리가 없다")
+    assert not st.unstable_blocks(g)
+    key = lambda bl: f"{bl.type}:{bl.color}"
+    if Counter(map(key, g.blocks.values())) != Counter(map(key, new_steps)):
+        raise SystemExit("폐허와 재건 A 의 블록 구성이 다르다")
+    aging.assign_conditions(g, p)
+    h = Grid()
+    for n, blk in enumerate(sorted(g.blocks.values(), key=lambda b: (b.layer, b.pos[0], b.pos[1]))):
+        h.place(Block(n, blk.type, blk.color, blk.pos, blk.rot, blk.condition, blk.glued))
+    sb = st.compute_supported_by(h)
+    for blk in h.blocks.values():
+        blk.supported_by = sb[blk.id]
+    return h, len(wheel_pieces), len(flume_pieces), len(removed)
+
+
 if __name__ == "__main__":
     s, n_struct, LF = build()
     print(f"구조물 {n_struct} + 풀·꽃 {len(s.steps) - n_struct}")
     report(s.steps)
     print("불안정:", len(st.unstable_blocks(s.g)))
+    if "--preview" in sys.argv:  # 스펙 시안용 JSON (export 아님)
+        out = Path(sys.argv[sys.argv.index("--preview") + 1])
+        old, nw, nf, nh = ruin(s.steps)
+        print(f"폐허: 바퀴 조각 {nw}, 수로 조각 {nf}, 본채 빠짐 {nh}")
+        save_json(out / "draft_new_A.json", {"steps": [{"i": b.id, "type": b.type, "color": b.color,
+                                                      "pos": list(b.pos), "rot": b.rot} for b in s.steps]})
+        save_json(out / "draft_old.json", {"blocks": old.to_list()})
