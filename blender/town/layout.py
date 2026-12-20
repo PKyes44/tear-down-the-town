@@ -13,62 +13,59 @@ GRID_X_M = 0.19
 MAP_HALF_M = 60.0
 MAX_WALK_M = 60.0          # CLAUDE.md 4장: 작업장~부지 최대 60 m
 
-SPAWN = (0.0, -56.0)
-WORKSHOP = {"center": (0.0, -12.0), "size_m": (12.0, 10.0), "square_r_m": 10.0}
+SPAWN = (0.0, -46.0)
+# 2026-12-20 사용자 레퍼런스(빽빽한 숲 속 마을, 광장 둘레 다닥다닥) → 부지를 광장 둘레로 모음.
+WORKSHOP = {"center": (0.0, -6.0), "size_m": (12.0, 10.0), "square_r_m": 9.0}
 
-# 지형: 평지(아랫마을 0 m) + 강변 둔치(-0.4 m) + 북쪽 언덕 1개
-HILL = {"center": (0.0, 46.0), "radius_m": 34.0, "height_m": 2.5,   # 교회 꼭대기 혹
-        "terrace_y": (22.0, 48.0), "terrace_m": 3.5}                    # 강 건너 북쪽으로 완만히 오르는 비탈
+# 지형: 평지(아랫마을 0 m) + 강변 둔치(-0.4 m) + 강 건너 북쪽 언덕 (교회가 가장 높다)
+HILL = {"center": (-15.0, 40.0), "radius_m": 26.0, "height_m": 2.0,   # 교회 꼭대기 혹
+        "terrace_y": (18.0, 40.0), "terrace_m": 3.0}                    # 강 건너 북쪽으로 완만히 오르는 비탈
 RIVER = {
-    "centerline": [(-62, 17), (-40, 13), (-15, 15), (5, 17), (25, 20), (45, 18), (62, 14)],
+    "centerline": [(-62, 12), (-40, 14.5), (-20, 15), (0, 14.5), (15, 14), (30, 12), (45, 9), (62, 6)],
     "width_m": 7.0, "bed_m": -1.6, "bank_m": -0.4,
 }
-FORD = (-4.0, 15.6)        # 징검다리 여울 (본길이 강을 건너는 곳)
+FORD = (0.5, 14.5)         # 징검다리 여울 (완성 마을에선 돌 아치 다리)
 
 # 부지 12곳: 이름, 겹, 블록 수(3장 곡선), 칸 크기, 중심, 정면, 해금 공구
+# 정면(facing)은 부지 스레드와 같게 유지한다 (부지 데이터의 로컬 방향).
 PLOTS = [
-    # --- 겹 1 아랫마을 (높이 0) ---
-    dict(n=1,  ring=1, name="마구간",        blocks=1168,  cells=(42, 38),   c=(-17, -30), facing=90,  tool=None),
-    dict(n=2,  ring=1, name="장작 헛간·목공소", blocks=1952,  cells=(54, 46),   c=(18, -31),  facing=270, tool="lever"),
-    dict(n=3,  ring=1, name="빵집",          blocks=2440,  cells=(58, 52),   c=(-24, -9),  facing=90,  tool="cart"),
-    dict(n=4,  ring=1, name="잡화점",        blocks=3892,  cells=(72, 62),   c=(24, -6),   facing=270, tool="mallet"),
-    # --- 겹 2 강변 (남쪽 둑) ---
-    dict(n=5,  ring=2, name="물레방앗간",     blocks=3404,  cells=(64, 56),   c=(-44, 1),   facing=90,  tool=None),
-    dict(n=6,  ring=2, name="지붕 덮인 다리",  blocks=4868,  cells=(34, 74),   c=(16, 19),   facing=180, tool="scaffold"),
-    dict(n=7,  ring=2, name="여관",          blocks=5840,  cells=(88, 76),   c=(42, 3),    facing=270, tool="conveyor"),
-    dict(n=8,  ring=2, name="빨래터·배 창고",  blocks=4380,  cells=(80, 44),   c=(-17, 4),   facing=180, tool=None),
+    # --- 겹 1 아랫마을: 광장 둘레 (높이 0) ---
+    dict(n=1,  ring=1, name="마구간",        blocks=1168,  cells=(42, 38),   c=(-7.6, -21.0),  facing=90,  tool=None),
+    dict(n=2,  ring=1, name="장작 헛간·목공소", blocks=1952,  cells=(54, 46),   c=(8.35, -21.0),  facing=270, tool="lever"),
+    dict(n=3,  ring=1, name="빵집",          blocks=2440,  cells=(58, 52),   c=(-14.95, -7.0), facing=90,  tool="cart"),
+    dict(n=4,  ring=1, name="잡화점",        blocks=3892,  cells=(72, 62),   c=(15.9, -7.15),  facing=270, tool="mallet"),
+    # --- 겹 2 강변 (남쪽 둑 + 다리) ---
+    dict(n=5,  ring=2, name="물레방앗간",     blocks=3404,  cells=(64, 56),   c=(-27.2, 2.6),   facing=90,  tool=None),
+    dict(n=6,  ring=2, name="지붕 덮인 다리",  blocks=4868,  cells=(34, 74),   c=(6.25, 14.05),  facing=180, tool="scaffold"),
+    dict(n=7,  ring=2, name="여관",          blocks=5840,  cells=(88, 76),   c=(31.0, -5.65),  facing=270, tool="conveyor"),
+    dict(n=8,  ring=2, name="빨래터·배 창고",  blocks=4380,  cells=(80, 44),   c=(-9.4, 5.2),    facing=180, tool=None),
     # --- 겹 3 언덕 (강 건너 북쪽) ---
-    dict(n=9,  ring=3, name="학교",          blocks=7784,  cells=(100, 88),  c=(-31, 35),  facing=180, tool="workbench"),
-    dict(n=10, ring=3, name="온실·화원",      blocks=8760,  cells=(112, 96),  c=(33, 35),   facing=180, tool="mold"),
-    dict(n=11, ring=3, name="풍차",          blocks=3892,  cells=(60, 60),   c=(-50, 28),  facing=90,  tool=None),
-    dict(n=12, ring=3, name="돌 교회·종탑",    blocks=14603, cells=(110, 150), c=(0, 41),    facing=180, tool=None),
+    dict(n=9,  ring=3, name="학교",          blocks=7784,  cells=(100, 88),  c=(6.5, 32.4),    facing=180, tool="workbench"),
+    dict(n=10, ring=3, name="온실·화원",      blocks=8760,  cells=(112, 96),  c=(28.65, 31.1),  facing=180, tool="mold"),
+    dict(n=11, ring=3, name="풍차",          blocks=3892,  cells=(60, 60),   c=(-34.4, 27.7),  facing=90,  tool=None),
+    dict(n=12, ring=3, name="돌 교회·종탑",    blocks=14603, cells=(110, 150), c=(-15.6, 38.3),  facing=180, tool=None),
 ]
 
-# 겹 1 경계(y≈+1)의 무너진 돌담은 장식이다. 길이 지나는 곳은 비어 있다.
-# 강은 여울 징검다리로 건넌다. 부지 6(무너진 다리)은 완성하면 두 번째 다리.
-WALL1 = {  # 겹 1 경계 무너진 돌담 (장식, gap = 본길)
-    "pts": [(-60, -8), (-36, -8), (-33, -2), (-8, -2), (-4.5, 0.5), (0.5, 0.5), (2, 1.8),
-            (32, 1.8), (32, -9), (60, -9)],
-    "gap": ((-4.5, 0.5), (0.5, 0.5)),
+# 장식 돌담: 교회 마당 서·북쪽 둘레 (레퍼런스: 교회 뒤 돌담). gap 없음.
+WALL1 = {
+    "pts": [(-27.5, 22.5), (-27.5, 54.0), (-3.5, 54.0)],
+    "gap": None,
     "height_m": 1.2,
 }
-# 길막 잔해: 다음 겹으로 가는 유일한 길목. 앞 겹 전부 완성 후 풀림(제안)
 RUBBLE = []   # 길막 잔해 없음 (2026-12-18 사용자 결정). 세 겹 모두 처음부터 열림.
 
-# 길: 흙길 폭 3.6 m (본길), 2.0 m (부지 진입로). 꼭짓점은 구불구불하게 잡은 폴리라인.
+# 길: 흙길 폭 3.6 m (본길), 2.4 m (골목). 꼭짓점은 구불구불하게 잡은 폴리라인.
 ROADS = {
-    "main": dict(width_m=3.6, pts=[SPAWN, (2, -46), (-1, -36), (0, -24), (0, -12), (-1, -2), (-4, 8),
-                                    FORD, (-6, 24), (-2, 30), (0, 33)]),
-    "bridge": dict(width_m=2.4, pts=[(8, 3), (14, 6), (16, 12), (16, 26), (12, 30), (0, 33)]),
-    "square_w": dict(width_m=2.4, pts=[(-8, -13), (-17, -9)]),
-    "square_e": dict(width_m=2.4, pts=[(8, -12), (17, -6)]),
-    "east_bank": dict(width_m=2.4, pts=[(-3, 6), (8, 3), (26, 4), (34, 3)]),
-    "west_bank": dict(width_m=2.4, pts=[(-4, 8), (-12, 2), (-24, 0), (-34, 4)]),
-    "hill_w": dict(width_m=2.4, pts=[(-6, 24), (-16, 27), (-22, 32), (-42, 25)]),
-    "hill_e": dict(width_m=2.4, pts=[(0, 33), (14, 31), (24, 33)]),
+    "main": dict(width_m=3.6, pts=[SPAWN, (1.5, -38), (0.5, -30), (0, -24), (0, -12)]),
+    "north": dict(width_m=3.0, pts=[(0, -1), (0.6, 4), (0.5, 9.5), FORD, (0.4, 19.5), (0, 21.0)]),
+    "hill_row": dict(width_m=2.4, pts=[(-27.4, 21.8), (-15, 21.6), (0, 21.0), (12, 21.2), (28, 20.6), (40, 19.5)]),
+    "windmill": dict(width_m=2.0, pts=[(-27.4, 21.8), (-27.4, 30)]),
+    "bridge": dict(width_m=2.4, pts=[(0.6, 4), (6.25, 5.6)]),
+    "west": dict(width_m=2.4, pts=[(-6, -0.4), (-19.5, -0.6), (-19.5, 9.0)]),
+    "east": dict(width_m=2.4, pts=[(6, -0.2), (22.8, 0.6), (22.8, -14.5), (17, -16.5)]),
+    "ring_s": dict(width_m=2.4, pts=[(-9, -13.5), (-3, -14.5), (3, -14.5), (9, -13.5)]),
+    "outer_e": dict(width_m=2.4, pts=[(1.2, -34), (16, -31), (22.8, -20), (22.8, -14.5)]),
 }
-
-
 def plot_size_m(p: dict) -> tuple[float, float]:
     w, d = p["cells"]
     return (w * GRID_X_M, d * GRID_X_M)
@@ -145,13 +142,32 @@ def checks() -> list[str]:
                 if y0 - half < ry < y1 + half:
                     errs.append(f"부지 {p['n']} 강과 1 m 안쪽")
                     break
+        if p["n"] != 6:
+            sx, sy = sign_pos(p)
+            nx, ny = nearest_road_point(sx, sy)
+            on_square = math.hypot(sx - WORKSHOP["center"][0], sy - WORKSHOP["center"][1]) < WORKSHOP["square_r_m"] + 1.5
+            if math.hypot(nx - sx, ny - sy) > 3.5 and not on_square:
+                errs.append(f"부지 {p['n']} 표지판이 길에서 {math.hypot(nx - sx, ny - sy):.1f} m")
+            for q in PLOTS:
+                X0, Y0, X1, Y1 = rects[q["n"]]
+                if X0 < sx < X1 and Y0 < sy < Y1:
+                    errs.append(f"부지 {p['n']} 표지판이 부지 {q['n']} 안")
+    for name, r in ROADS.items():
+        for (ax_, ay), (bx, by) in zip(r["pts"], r["pts"][1:]):
+            for k in range(21):
+                x, y = ax_ + (bx - ax_) * k / 20, ay + (by - ay) * k / 20
+                for q in PLOTS:
+                    X0, Y0, X1, Y1 = rects[q["n"]]
+                    if q["n"] != 6 and X0 + 0.3 < x < X1 - 0.3 and Y0 + 0.3 < y < Y1 - 0.3:
+                        errs.append(f"길 {name} ({x:.1f},{y:.1f}) 이 부지 {q['n']} 안")
+                        break
     ns = sorted(rects)
     for i, a in enumerate(ns):
         for b in ns[i + 1:]:
             A, B = rects[a], rects[b]
             gap = max(B[0] - A[2], A[0] - B[2], B[1] - A[3], A[1] - B[3])
-            if gap < 2.0:
-                errs.append(f"부지 {a}·{b} 간격 {gap:.1f} m < 2")
+            if gap < 1.5:
+                errs.append(f"부지 {a}·{b} 간격 {gap:.1f} m < 1.5")
     return errs
 
 

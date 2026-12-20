@@ -29,7 +29,8 @@ import os  # noqa: E402
 FULL_DIR = os.environ.get("TDT_FULL")          # 부지별 실제 블록 데이터 폴더 (plot_<n>/{old,new_A}.json)
 STATE = os.environ.get("TDT_STATE", "before")  # before = 폐허(old), after = 재건(new_A)
 DATA_PLOTS = {p["n"] for p in L.PLOTS if FULL_DIR and (Path(FULL_DIR) / f"plot_{p['n']}" / "old.json").exists()}
-RUIN_DESAT = 0.22          # 미완성 구역 채도 낮춤 (CLAUDE.md 12장)
+RUIN_DESAT = 0.22 if STATE != "after" else 0.05   # 미완성 구역 채도 낮춤 (CLAUDE.md 12장), 완성 마을은 거의 그대로
+AFTER = STATE == "after"
 SKY = (0.62, 0.68, 0.74)   # 흐린 오후 하늘 (sRGB)
 rnd = random.Random(7)
 
@@ -129,6 +130,17 @@ for p in L.PLOTS:
 SPURS = [(L.sign_pos(p), L.nearest_road_point(*L.sign_pos(p))) for p in L.PLOTS if p["n"] != 6]
 
 
+PLOT_RECTS = [L.plot_rect(p) for p in L.PLOTS]
+
+
+def village_dist(x, y):
+    """마을(부지·광장)에서 떨어진 거리 (m). 숲은 이 값이 커지는 곳부터 빽빽해진다 (레퍼런스: 숲 속 마을)."""
+    d = math.hypot(x - L.WORKSHOP["center"][0], y - L.WORKSHOP["center"][1]) - L.WORKSHOP["square_r_m"]
+    for x0, y0, x1, y1 in PLOT_RECTS:
+        d = min(d, math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)))
+    return d
+
+
 def road_dist(x, y):
     d = 1e9
     for r in L.ROADS.values():
@@ -182,23 +194,38 @@ def terrain(x, y):
     # 색
     n1 = noise.noise(Vector((x * 0.08, y * 0.08, 2.0)))
     n2 = noise.noise(Vector((x * 0.4, y * 0.4, 5.0)))
-    grass = mix((0.42, 0.44, 0.27), (0.52, 0.47, 0.32), 0.5 + 0.5 * n1)  # 마른 풀 / 시든 풀
-    grass = mix(grass, (0.36, 0.40, 0.24), max(0.0, n2) * 0.6)
+    if AFTER:  # 완성 마을: 레퍼런스처럼 싱그러운 풀밭
+        grass = mix((0.38, 0.52, 0.22), (0.47, 0.56, 0.27), 0.5 + 0.5 * n1)
+        grass = mix(grass, (0.30, 0.44, 0.19), max(0.0, n2) * 0.6)
+    else:
+        grass = mix((0.42, 0.44, 0.27), (0.52, 0.47, 0.32), 0.5 + 0.5 * n1)  # 마른 풀 / 시든 풀
+        grass = mix(grass, (0.36, 0.40, 0.24), max(0.0, n2) * 0.6)
     col = grass
     rdist = road_dist(x, y)
     if rdist < 0.6:
-        mud = mix((0.42, 0.35, 0.27), (0.34, 0.29, 0.23), 0.5 + 0.5 * n2)
-        col = mix(mud, grass, smooth((rdist + 0.6) / 1.2) * 0.85 + 0.15 * (n2 > 0.3))
+        if AFTER:  # 다진 자갈 흙길 (밝은 베이지 회색)
+            mud = mix((0.62, 0.54, 0.42), (0.54, 0.47, 0.37), 0.5 + 0.5 * n2)
+            col = mix(mud, grass, smooth((rdist + 0.6) / 1.0))
+        else:
+            mud = mix((0.42, 0.35, 0.27), (0.34, 0.29, 0.23), 0.5 + 0.5 * n2)
+            col = mix(mud, grass, smooth((rdist + 0.6) / 1.2) * 0.85 + 0.15 * (n2 > 0.3))
+    if AFTER:  # 광장 포장
+        sqd = math.hypot(x - L.WORKSHOP["center"][0], y - L.WORKSHOP["center"][1]) - L.WORKSHOP["square_r_m"]
+        if sqd < 0.5:
+            pave = mix((0.64, 0.60, 0.54), (0.56, 0.53, 0.49), 0.5 + 0.5 * n2)
+            col = mix(pave, col, smooth((sqd + 0.5) / 1.0))
     for (x0, y0, x1, y1), pz in PADS:
         if x0 - 0.5 < x < x1 + 0.5 and y0 - 0.5 < y < y1 + 0.5:
-            col = mix((0.40, 0.35, 0.28), grass, 0.35 + 0.3 * max(0, n2))
+            col = mix((0.40, 0.35, 0.28), grass, 0.35 + 0.3 * max(0, n2)) if not AFTER else mix(grass, (0.52, 0.47, 0.36), 0.25)
     if rd < hw + 1.5:
         col = mix((0.33, 0.30, 0.25), col, smooth((rd - hw) / 1.5))
     if edge > 0:
         col = mix(col, (0.30, 0.30, 0.20), smooth(edge / 6))
     # 풀밭 아래 흙은 어둡고 푸르스름하게 (풀 사이 틈이 맨땅처럼 안 보이게)
     t_dense = veg_density(x, y)[0]
-    col = mix(col, (0.27, 0.30, 0.16), 0.7 * t_dense)
+    col = mix(col, (0.27, 0.30, 0.16) if not AFTER else (0.22, 0.33, 0.14), 0.7 * t_dense)
+    if veg_density(x, y)[5] > 0.3:  # 숲 바닥
+        col = mix(col, (0.24, 0.24, 0.17), 0.6)
     return z, col
 
 
@@ -222,11 +249,18 @@ def veg_density(x, y):
         tall *= 0.3
     short = min(1.0, 0.3 + 0.7 * open_) * smooth((rv + 0.3) / 0.6) * smooth((sq + 2.5) / 2.0)
     if rd < 0:
-        short = 0.12 * smooth((rd + 1.6) / 1.2) * smooth((sq + 2.5) / 2.0)
+        short = (0.12 if not AFTER else 0.03) * smooth((rd + 1.6) / 1.2) * smooth((sq + 2.5) / 2.0)
     fern = smooth((rd - 0.5) / 1.5) * smooth((nz(0.2, 7.0) - 0.1) / 0.3) * smooth((rv - 0.5) / 1.0)
     flower = open_ * smooth((nz(0.14, 11.0) - 0.2) / 0.2)
     bush = open_ * smooth((nz(0.08, 13.0) - 0.25) / 0.2)
-    forest = smooth((edge - 1.0) / 5.0) * smooth((rd - 2.0) / 2.0)
+    vd = village_dist(x, y)
+    forest = max(smooth((edge - 1.0) / 5.0), smooth((vd - 9.0) / 6.0)) * smooth((rd - 2.0) / 2.0) * smooth((rv - 1.5) / 2.0)
+    if abs(x - L.SPAWN[0]) < 6 and L.SPAWN[1] - 4 < y < L.SPAWN[1] + 6:
+        forest = 0.0   # 시작 지점 빈터
+    if STATE == "after":  # 마을 안은 짧게 깎은 풀밭 (높은 풀은 마을 가장자리·강둑에만)
+        k_in = 1 - smooth((vd - 3.0) / 5.0)
+        tall *= 1 - 0.85 * k_in
+        short = max(short, 0.6 * k_in * open_)
     if STATE == "after":  # 재건된 부지 마당은 풀을 깎고 꽃을 둔다
         for p in L.PLOTS:
             if p["n"] not in DATA_PLOTS:
@@ -237,9 +271,10 @@ def veg_density(x, y):
             tall *= 1 - k
             flower = max(flower, 0.6 * k * (0.5 + 0.5 * nz(0.5, 17.0)))
             short = max(short * (1 - k), 0.5 * k)
-    if edge > 0:
-        fern = max(fern, 0.8 * forest)
-        bush = max(bush, 0.6 * forest)
+    tall *= 1 - forest
+    flower *= 1 - forest
+    fern = max(fern, 0.8 * forest)
+    bush = max(bush, 0.4 * forest)
     return (tall, short, fern, flower, bush, forest)
 
 
@@ -409,22 +444,23 @@ def build_town_plants(coll):
     V.scatter("veg_fern", TERRAIN, "fern", 0.5, ferns, (0.7, 1.3), 3, coll)
     V.scatter("veg_flower", TERRAIN, "flower", 1.0, flowers, (0.8, 1.2), 4, coll)
     V.scatter("veg_bush", TERRAIN, "bush", 0.1, bushes, (0.7, 1.4), 5, coll)
-    forest_t = tcol("t_forest", [V.spruce(900 + i) for i in range(5)] +
-                    [V.broadleaf(950 + i, autumn=1.0) for i in range(4)] +
-                    [V.broadleaf(970 + i, autumn=0.2) for i in range(2)] + [V.dead_tree(990)])
-    V.scatter("veg_forest_edge", TERRAIN, "forest", 0.07, forest_t, (0.9, 1.4), 6, coll)
+    # 레퍼런스 1: 마을을 둘러싼 빽빽하고 키 큰 가문비 숲 (초가을이라 단풍 몇 그루)
+    sp = [V.spruce(900 + i) for i in range(6)]
+    forest_t = tcol("t_forest", sp + sp + sp + [V.broadleaf(950 + i, autumn=1.0) for i in range(2)] +
+                    [V.broadleaf(970 + i, autumn=0.2) for i in range(2)])
+    V.scatter("veg_forest_edge", TERRAIN, "forest", 0.11, forest_t, (1.0, 1.6), 6, coll)
     V.scatter("veg_forest_hills", MOUNTAINS, "forest", 0.012, forest_t, (1.1, 1.8), 7, coll)
     kinds = {"spruce": [V.spruce(600 + i).mesh(f"spruce_{i}", vm) for i in range(4)],
              "broad": [V.broadleaf(700 + i).mesh(f"broad_{i}", vm) for i in range(4)],
              "dead": [V.dead_tree(800 + i).mesh(f"dead_{i}", vm) for i in range(4)]}
     placed = 0
     tries = 0
-    while placed < 46 and tries < 4000:
+    while placed < 22 and tries < 6000:
         tries += 1
-        x, y = rnd.uniform(-56, 56), rnd.uniform(-56, 56)
-        if not free_spot(x, y, 3.5):
+        x, y = rnd.uniform(-50, 50), rnd.uniform(-40, 60)
+        if not free_spot(x, y, 3.0) or village_dist(x, y) > 8:
             continue
-        k = rnd.choices(["spruce", "broad", "dead"], [0.42, 0.36, 0.22])[0]
+        k = rnd.choices(["spruce", "broad", "dead"], [0.5, 0.5, 0.0] if AFTER else [0.42, 0.36, 0.22])[0]
         ob = bpy.data.objects.new(f"tree_{k}_{placed}", rnd.choice(kinds[k]))
         ob.location = (x, y, terrain(x, y)[0])
         ob.rotation_euler = (0, 0, rnd.uniform(0, math.tau))
@@ -439,7 +475,7 @@ def build_walls_fences(coll, mat):
     pts = L.WALL1["pts"]
     gap = L.WALL1["gap"]
     for a, b in zip(pts, pts[1:]):
-        if (a, b) == gap:
+        if gap and (a, b) == tuple(gap):
             continue
         seg = math.hypot(b[0] - a[0], b[1] - a[1])
         ang = math.atan2(b[1] - a[1], b[0] - a[0])
@@ -451,16 +487,18 @@ def build_walls_fences(coll, mat):
                 continue
             z, _ = terrain(x, y)
             hmax = 5 if noise.noise(Vector((x * 0.1, y * 0.1, 9.0))) > -0.3 else 2
-            for k in range(hmax - (rnd.random() < 0.3)):
+            if AFTER:
+                hmax = 5
+            for k in range(hmax - (rnd.random() < 0.3 and not AFTER)):
                 acc.box(x, y, z + 0.12 + k * 0.24, 0.6 * rnd.uniform(0.85, 1.05), 0.5, 0.23,
                         0, 0, ang + rnd.uniform(-0.08, 0.08),
-                        desat(mix((0.55, 0.55, 0.52), (0.36, 0.42, 0.24), (rnd.random() < 0.25) * 0.6), 0.2))
+                        desat(mix((0.58, 0.56, 0.52), (0.36, 0.42, 0.24), (rnd.random() < (0.08 if AFTER else 0.25)) * 0.6), 0.2))
     # 부지 둘레 부서진 울타리 (정면 제외)
     for p in L.PLOTS:
         if p["n"] in (6,):
             continue
         x0, y0, x1, y1 = L.plot_rect(p)
-        m = 1.6
+        m = 0.8
         ring = [(x0 - m, y0 - m), (x1 + m, y0 - m), (x1 + m, y1 + m), (x0 - m, y1 + m), (x0 - m, y0 - m)]
         sx, sy = L.sign_pos(p)
         for a, b in zip(ring, ring[1:]):
@@ -470,13 +508,17 @@ def build_walls_fences(coll, mat):
             for i in range(n):
                 t = i / max(1, n)
                 x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-                if math.hypot(x - sx, y - sy) < 3.0 or road_dist(x, y) < 0.3 or rnd.random() < 0.3:
+                if math.hypot(x - sx, y - sy) < 3.0 or road_dist(x, y) < 0.3 or (rnd.random() < 0.3 and not AFTER):
                     continue
+                if any(X0 - 1.0 < x < X1 + 1.0 and Y0 - 1.0 < y < Y1 + 1.0 for X0, Y0, X1, Y1 in PLOT_RECTS if (X0, Y0, X1, Y1) != (x0, y0, x1, y1)):
+                    continue  # 이웃 부지와 붙은 쪽은 울타리 생략
                 z, _ = terrain(x, y)
                 tilt = rnd.uniform(-0.35, 0.35) if rnd.random() < 0.4 else rnd.uniform(-0.05, 0.05)
                 wood = desat((0.45, 0.40, 0.34), 0.3)
+                if AFTER:
+                    tilt, wood = 0.0, (0.42, 0.30, 0.20)
                 acc.box(x, y, z + 0.5, 0.12, 0.12, 1.0, tilt, 0, ang, wood)
-                if rnd.random() < 0.55:
+                if rnd.random() < 0.55 or AFTER:
                     acc.box(x + math.cos(ang) * 0.8, y + math.sin(ang) * 0.8, z + 0.75 - (rnd.random() < 0.3) * 0.4,
                             1.6, 0.06, 0.1, rnd.uniform(-0.2, 0.2), 0, ang, wood)
     acc.build("walls_fences", mat, coll)
@@ -568,6 +610,31 @@ def plot_data_blocks(bb_ruin, bb_new, p):
     return len(blocks)
 
 
+def stone_bridge(bb, fx, fy):
+    """완성 마을: 여울 자리에 돌 아치 다리 (레퍼런스 2). 폭 3 m, 길이 = 강폭 + 양쪽 2 m."""
+    half = L.RIVER["width_m"] / 2 + 2.0
+    za, zb = terrain(fx, fy - half)[0], terrain(fx, fy + half)[0]
+    n = 24
+    stone = [(0.60, 0.58, 0.54), (0.54, 0.52, 0.49), (0.66, 0.63, 0.58)]
+    for i in range(n):
+        t = (i + 0.5) / n
+        y = fy - half + 2 * half * t
+        z = za + (zb - za) * t + 0.55 * math.sin(math.pi * t)
+        seg = 2 * half / n + 0.02
+        bb.add(0, 0, M4((fx, y, z + 0.12), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(), size_m=(3.0, round(seg, 3), 0.24))
+        for sx in (-1.4, 1.4):  # 난간 벽
+            bb.add(0, 0, M4((fx + sx, y, z + 0.55), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(), size_m=(0.25, round(seg, 3), 0.6))
+        # 아치 아래 채움 (양 끝은 둑까지, 가운데는 아치 틈)
+        under = abs(t - 0.5) * 2
+        if under > 0.55:
+            bot = L.RIVER["bed_m"]
+            bb.add(0, 0, M4((fx, y, (z + bot) / 2), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(),
+                   size_m=(2.9, round(seg, 3), round(max(0.2, z - bot), 2)))
+        else:
+            arch_top = z - 0.05 - 0.9 * (1 - (under / 0.55) ** 2) ** 0.5 * 0 - 0.15
+            bb.add(0, 0, M4((fx, y, arch_top - 0.12), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(), size_m=(2.9, round(seg, 3), 0.3))
+
+
 def build_ruins(coll, mat):
     bb = BrickBatch()
     bb_new = BrickBatch()
@@ -589,7 +656,9 @@ def build_ruins(coll, mat):
     # 길막 잔해 R1, R2
     # 여울 징검돌
     fx, fy = L.FORD
-    for k in range(-5, 6):
+    if AFTER:
+        stone_bridge(bb_new, fx, fy)
+    for k in (range(-5, 6) if not AFTER else []):
         bb.add(0, 0, M4((fx + rnd.uniform(-0.3, 0.3), fy + k * 0.8, -0.85), (0, 0, rnd.uniform(0, 1))),
                lin(desat((0.5, 0.5, 0.48))), rnd.random(), size_m=(0.7, 0.6, 0.35))
     for r in L.RUBBLE:
@@ -679,13 +748,14 @@ def look(cam, target):
 
 
 CAMS = {
-    "first": dict(pos=(0.6, -57, 1.6), target=(-2, 20, 6), lens=24),    # 시작 지점 1인칭 = 첫인상
-    "aerial": dict(pos=(-38, -88, 42), target=(0, 8, 0), lens=30),      # 남서쪽 부감 3/4
-    "workshop": dict(pos=(1.5, -4.5, 1.6), target=(-3, 30, 3), lens=24), # 광장 북쪽 끝 1인칭 → 잔해·강·교회
-    "street": dict(pos=(10.5, -15.5, 1.6), target=(22, -5, 2.2), lens=24),  # 잡화점 앞 1인칭 (블록 질감 확인)
-    "meadow": dict(pos=(-9.0, -20.0, 1.6), target=(-24, -8, 1.2), lens=26),  # 빵집 앞 풀밭 1인칭 (식생 확인)
-    "bridge": dict(pos=(3.5, 9.0, 2.6), target=(16, 19, 0.2), lens=24),     # 부지 6 다리·둑 확인
-    "top": dict(pos=(0, 0, 200), target=(0, 0, 0), lens=0),              # 정사영 평면
+    "first": dict(pos=(0.8, -44, 1.6), target=(-1, 10, 5), lens=24),    # 시작 지점 1인칭 = 첫인상
+    "aerial": dict(pos=(-42, -62, 40), target=(0, 10, 0), lens=30),     # 남서쪽 부감 3/4
+    "ref": dict(pos=(14, -58, 66), target=(-1, 8, 0), lens=28),         # 레퍼런스 2 구도 (남쪽 높은 부감)
+    "workshop": dict(pos=(0.8, 0.5, 1.6), target=(-4, 30, 5), lens=24), # 광장 북쪽 끝 1인칭 → 강·교회
+    "street": dict(pos=(4.0, -13.0, 1.6), target=(16, -5, 2.6), lens=24),  # 잡화점 앞 1인칭
+    "square": dict(pos=(-3.0, -16.5, 1.6), target=(-14, -4, 2.4), lens=24),  # 광장 남서쪽 → 빵집
+    "bridge": dict(pos=(-1.2, 10.6, 2.2), target=(8, 17, 1.2), lens=22),    # 돌다리·지붕 다리
+    "top": dict(pos=(0, 12, 200), target=(0, 12, 0), lens=0),            # 정사영 평면
 }
 
 
@@ -711,7 +781,7 @@ def render(out_dir, names, samples):
         cd.clip_end = 5000
         if c["lens"] == 0:
             cd.type = "ORTHO"
-            cd.ortho_scale = 124
+            cd.ortho_scale = 100
             cam.rotation_euler = (0, 0, 0)
             sc.render.resolution_y = 768
         else:

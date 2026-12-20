@@ -163,3 +163,8 @@
 - 부지 순서는 공구 해금(부지 완성)과 스킬 단계 개방(부지 4/8/12)으로만 이끈다. plot.json opens_path_to = [].
 - 마을 배치 확정: design/TOWN.md, blender/town/layout.py. plot.json 2~12 뼈대 = blender/town/export_plots.py. 계절 = 초가을.
 - MVP rubble_1(마구간 앞 회색 60개)도 삭제 (2026-12-18 사용자). plot_1.py 는 잔해 없이 자급만 검사. 부지 2~12 는 부지마다 새 스레드에서 제작, 사용자가 피드백.
+
+## 2026-12-20 완성 마을 레퍼런스 반영 (사용자)
+- 부지 12곳을 광장 둘레로 촘촘히 재배치 (layout.py). 장식용 비부지 집은 넣지 않음.
+- 색감도 레퍼런스처럼: palette.py HEX 톤 조정 (brown #7A5238, gray #8C877E, red #B0603F, white #EAE3D2 등). 데이터의 색 이름은 그대로.
+- 필요하면 폐허 마을도 바꿔도 됨 (사용자). 이번엔 배치·숲·지형만 같이 바뀜.
