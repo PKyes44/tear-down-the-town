@@ -142,6 +142,15 @@ def village_dist(x, y):
     return d
 
 
+def lane_dist(x, y):
+    """완성 마을 포장 골목(LANES)까지 거리 (가장자리 기준)."""
+    d = 1e9
+    for k in L.LANES:
+        r = L.ROADS[k]
+        d = min(d, poly_dist(x, y, r["pts"]) - r["width_m"] / 2)
+    return d
+
+
 def road_dist(x, y):
     d = 1e9
     for r in L.ROADS.values():
@@ -204,8 +213,10 @@ def terrain(x, y):
     col = grass
     rdist = road_dist(x, y)
     if rdist < 0.6:
-        if AFTER:  # 다진 자갈 흙길 (밝은 베이지 회색)
+        if AFTER:  # 다진 자갈 흙길 (밝은 베이지 회색), 마을 안 골목은 포장 (영국 마을 레퍼런스)
             mud = mix((0.62, 0.54, 0.42), (0.54, 0.47, 0.37), 0.5 + 0.5 * n2)
+            if lane_dist(x, y) < 0.05 and village_dist(x, y) < 6:
+                mud = mix((0.55, 0.52, 0.47), (0.49, 0.47, 0.43), 0.5 + 0.5 * n2)
             col = mix(mud, grass, smooth((rdist + 0.6) / 1.0))
         else:
             mud = mix((0.42, 0.35, 0.27), (0.34, 0.29, 0.23), 0.5 + 0.5 * n2)
@@ -447,8 +458,9 @@ def build_town_plants(coll):
     V.scatter("veg_bush", TERRAIN, "bush", 0.1, bushes, (0.7, 1.4), 5, coll)
     # 레퍼런스 1: 마을을 둘러싼 빽빽하고 키 큰 가문비 숲 (초가을이라 단풍 몇 그루)
     sp = [V.spruce(900 + i) for i in range(6)]
-    forest_t = tcol("t_forest", sp + sp + sp + [V.broadleaf(950 + i, autumn=1.0) for i in range(2)] +
-                    [V.broadleaf(970 + i, autumn=0.2) for i in range(2)])
+    # 영국 마을 레퍼런스: 마을 가까운 숲 가장자리는 둥근 활엽수가 섞인다
+    forest_t = tcol("t_forest", sp + sp + [V.broadleaf(950 + i, autumn=1.0) for i in range(2)] +
+                    [V.broadleaf(970 + i, autumn=0.1) for i in range(6)])
     V.scatter("veg_forest_edge", TERRAIN, "forest", 0.11, forest_t, (1.0, 1.6), 6, coll)
     V.scatter("veg_forest_hills", MOUNTAINS, "forest", 0.012, forest_t, (1.1, 1.8), 7, coll)
     kinds = {"spruce": [V.spruce(600 + i).mesh(f"spruce_{i}", vm) for i in range(4)],
@@ -456,12 +468,12 @@ def build_town_plants(coll):
              "dead": [V.dead_tree(800 + i).mesh(f"dead_{i}", vm) for i in range(4)]}
     placed = 0
     tries = 0
-    while placed < 22 and tries < 6000:
+    while placed < (34 if AFTER else 22) and tries < 6000:
         tries += 1
         x, y = rnd.uniform(-50, 50), rnd.uniform(-40, 60)
         if not free_spot(x, y, 3.0) or village_dist(x, y) > 8:
             continue
-        k = rnd.choices(["spruce", "broad", "dead"], [0.5, 0.5, 0.0] if AFTER else [0.42, 0.36, 0.22])[0]
+        k = rnd.choices(["spruce", "broad", "dead"], [0.1, 0.9, 0.0] if AFTER else [0.42, 0.36, 0.22])[0]
         ob = bpy.data.objects.new(f"tree_{k}_{placed}", rnd.choice(kinds[k]))
         ob.location = (x, y, terrain(x, y)[0])
         ob.rotation_euler = (0, 0, rnd.uniform(0, math.tau))
@@ -699,6 +711,47 @@ def build_ruins(coll, mat):
     return report
 
 
+def build_lanes(coll, mat):
+    """완성 마을: 포장 골목 양쪽 돌 연석 + 가로등 (영국 마을 레퍼런스)."""
+    if not AFTER:
+        return
+    acc = _BoxToBatch()
+    lamp_d = 0.0
+    side = 1
+    for k in L.LANES:
+        r = L.ROADS[k]
+        hw = r["width_m"] / 2
+        for a, b in zip(r["pts"], r["pts"][1:]):
+            seg = math.hypot(b[0] - a[0], b[1] - a[1])
+            ang = math.atan2(b[1] - a[1], b[0] - a[0])
+            nx, ny = -math.sin(ang), math.cos(ang)
+            n = max(1, int(seg / 0.5))
+            for i in range(n):
+                t = (i + 0.5) / n
+                cx, cy = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                if village_dist(cx, cy) > 5 or poly_dist(cx, cy, L.RIVER["centerline"]) < L.RIVER["width_m"] / 2 + 1.0:
+                    continue
+                for sg in (-1, 1):
+                    x, y = cx + nx * (hw + 0.12) * sg, cy + ny * (hw + 0.12) * sg
+                    if lane_dist(x, y) < -0.05 or math.hypot(x - L.WORKSHOP["center"][0], y - L.WORKSHOP["center"][1]) < L.WORKSHOP["square_r_m"]:
+                        continue   # 다른 길과 만나는 곳·광장은 비움
+                    z = terrain(x, y)[0]
+                    acc.box(x, y, z + 0.06, 0.52, 0.22, 0.16, 0, 0, ang, (0.66, 0.64, 0.60))
+                lamp_d += seg / n
+                if lamp_d > 11.0:
+                    lamp_d = 0.0
+                    side = -side
+                    x, y = cx + nx * (hw + 0.5) * side, cy + ny * (hw + 0.5) * side
+                    if lane_dist(x, y) < 0 or not (village_dist(x, y) > 0.4):
+                        continue
+                    z = terrain(x, y)[0]
+                    iron = (0.16, 0.16, 0.17)
+                    acc.box(x, y, z + 1.45, 0.1, 0.1, 2.9, 0, 0, 0, iron)
+                    acc.box(x, y, z + 3.0, 0.32, 0.32, 0.38, 0, 0, 0, (0.95, 0.80, 0.45))
+                    acc.box(x, y, z + 3.24, 0.42, 0.42, 0.08, 0, 0, 0, iron)
+    acc.build("lanes_curbs_lamps", mat, coll)
+
+
 def build_signs(coll, mat):
     acc = _BoxToBatch()
     for p in L.PLOTS:
@@ -834,6 +887,7 @@ def main():
     report = build_ruins(coll, mat)
     build_walls_fences(coll, mat)
     build_signs(coll, mat)
+    build_lanes(coll, mat)
     build_vegetation(coll, mat)
     import_workshop(coll)
     setup_world()

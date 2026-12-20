@@ -9,6 +9,7 @@ bpy 없이 import 된다. 부지 스레드는 new_A.json 을 만들 때 이 표�
 """
 
 SCHEMES = {
+    # v5 (영국 마을 레퍼런스, 사용자 선택): 테라코타 지붕 늘림 (물레방앗간·여관), 여관 분홍 회반죽.
     # 2026-12-20 견본표 v3 (design/personal_colors.png): v2 + 목공소 캐러멜, 다리 갈색, 학교 테라코타 지붕,
     # 흰색은 크림으로 통합, 청록·자두·겨자 채도 13% 낮춤.
     # 따뜻한 색 건물 = 테라코타·나무 지붕, 차가운 색 건물 = 슬레이트 지붕.
@@ -21,12 +22,12 @@ SCHEMES = {
     4:  dict(accent="teal", sub="cream", note="청록 + 크림, 슬레이트 지붕",
              roof={"red": "blue", "green": "teal", "white": "cream"},
              wall={"brown": "cream", "white": "teal", "green": "teal", "yellow": "cream"}),
-    5:  dict(accent="moss", sub="gray", note="이끼 초록 + 돌 회색, 짙은 나무 지붕",
-             roof={"red": "brown"}, wall={"brown": "moss", "white": "gray", "yellow": "gray"}),
+    5:  dict(accent="moss", sub="gray", note="이끼 초록 + 돌 회색, 테라코타 지붕 (v5)",
+             roof={}, wall={"brown": "moss", "white": "gray", "yellow": "gray"}),
     6:  dict(accent="brown", sub="cream", note="짙은 나무 갈색 판자 + 크림 트림, 짙은 나무 지붕 (빨강은 마구간 하나만)",
              roof={"red": "brown"}, wall={}),
-    7:  dict(accent="plum", sub="cream", note="자두색 + 크림 목골조, 슬레이트 지붕",
-             roof={"red": "blue"}, wall={"white": "plum", "gray": "cream", "green:1x2": "cream", "yellow": "cream"}),
+    7:  dict(accent="pink", sub="brown", note="분홍 회반죽 + 짙은 갈색 목골조, 테라코타 지붕 (v5)",
+             roof={}, wall={"white": "pink", "gray": "cream", "green:1x2": "brown", "yellow": "cream"}),
     8:  dict(accent="lake", sub="white", note="물빛 청회 + 흰색, 슬레이트 지붕",
              roof={"red": "blue", "brown": "blue"}, wall={"brown": "lake", "yellow": "white"}),
     9:  dict(accent="mustard", sub="cream", note="겨자색 + 크림, 테라코타 지붕 (따뜻한 색)",
