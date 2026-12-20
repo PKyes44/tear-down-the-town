@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "blender" / "lib"))
 import layout as L  # noqa: E402
 import massing as M  # noqa: E402
 import vegetation as V  # noqa: E402
+import recolor as R  # noqa: E402
 import numpy as np  # noqa: E402
 from brick_batch import BrickBatch  # noqa: E402
 from look import brick_material  # noqa: E402
@@ -597,7 +598,7 @@ def plot_data_blocks(bb_ruin, bb_new, p):
     for b in blocks:
         xs = [c[0] for c in b.cells()]; ys = [c[1] for c in b.cells()]
         if STATE == "after":
-            h = view_plot.BRICK_COLORS[b.color].lstrip("#")
+            h = view_plot.BRICK_COLORS[R.recolor(p["n"], b.type, b.color)].lstrip("#")
             col = lin(tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)))
             bb = bb_new
         else:
