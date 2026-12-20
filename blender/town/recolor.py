@@ -9,34 +9,32 @@ bpy 없이 import 된다. 부지 스레드는 new_A.json 을 만들 때 이 표�
 """
 
 SCHEMES = {
-    # v5 (영국 마을 레퍼런스, 사용자 선택): 테라코타 지붕 늘림 (물레방앗간·여관), 여관 분홍 회반죽.
-    # 2026-12-20 견본표 v3 (design/personal_colors.png): v2 + 목공소 캐러멜, 다리 갈색, 학교 테라코타 지붕,
-    # 흰색은 크림으로 통합, 청록·자두·겨자 채도 13% 낮춤.
-    # 따뜻한 색 건물 = 테라코타·나무 지붕, 차가운 색 건물 = 슬레이트 지붕.
-    1:  dict(accent="barn_red", sub="cream", note="헛간 빨강 + 크림, 짙은 나무 지붕",
-             roof={}, wall={"red": "barn_red", "white": "cream", "gray": "brown"}),
-    2:  dict(accent="caramel", sub="brown", note="캐러멜 + 짙은 갈색, 짙은 나무 지붕 (사용자 OK)",
-             roof={"red": "brown"}, wall={"brown": "caramel", "yellow": "brown", "white": "brown"}),
-    3:  dict(accent="apricot", sub="cream", note="살구색 + 크림, 테라코타 지붕",
-             roof={}, wall={"white": "apricot", "gray": "cream"}),
-    4:  dict(accent="teal", sub="cream", note="청록 + 크림, 슬레이트 지붕",
-             roof={"red": "blue", "green": "teal", "white": "cream"},
-             wall={"brown": "cream", "white": "teal", "green": "teal", "yellow": "cream"}),
-    5:  dict(accent="moss", sub="gray", note="이끼 초록 + 돌 회색, 테라코타 지붕 (v5)",
-             roof={}, wall={"brown": "moss", "white": "gray", "yellow": "gray"}),
-    6:  dict(accent="brown", sub="cream", note="짙은 나무 갈색 판자 + 크림 트림, 짙은 나무 지붕 (빨강은 마구간 하나만)",
-             roof={"red": "brown"}, wall={}),
-    7:  dict(accent="pink", sub="brown", note="분홍 회반죽 + 짙은 갈색 목골조, 테라코타 지붕 (v5)",
-             roof={}, wall={"white": "pink", "gray": "cream", "green:1x2": "brown", "yellow": "cream"}),
-    8:  dict(accent="lake", sub="white", note="물빛 청회 + 흰색, 슬레이트 지붕",
-             roof={"red": "blue", "brown": "blue"}, wall={"brown": "lake", "yellow": "white"}),
-    9:  dict(accent="mustard", sub="cream", note="겨자색 + 크림, 테라코타 지붕 (따뜻한 색)",
-             roof={}, wall={"yellow": "mustard"}),
-    10: dict(accent="bottle", sub="glass", note="병색 초록 틀 + 세이지 유리",
-             roof={"white": "bottle", "red": "bottle"}, wall={"green:column": "bottle", "white": "cream", "yellow": "bottle"}),
-    11: dict(accent="rose", sub="white", note="장밋빛 + 흰 회반죽, 짙은 나무 갓",
-             roof={"red": "brown"}, wall={"gray": "rose", "red": "white"}),
-    12: dict(accent="navy", sub="gray", note="돌 회색 벽 + 남색 지붕·문", roof={"red": "navy"}, wall={"red": "navy"}),
+    # v6 (2026-12-20 사용자: 영국 시골 마을 레퍼런스에 맞게, 일관된 색). 지붕은 거의 다 기와,
+    # 벽은 크림·흰 회반죽·분홍·버터·붉은 벽돌·목골조 중에서. 견본 design/personal_colors.png.
+    1:  dict(accent="barn_red", sub="cream", roof_c="red", note="붉은 벽돌 + 크림 창틀, 기와",
+             roof={"brown": "red"}, wall={"red": "barn_red", "white": "cream"}),
+    2:  dict(accent="cream", sub="timber", roof_c="tile_dark", note="크림 회반죽 목골조, 묵은 기와",
+             roof={"red": "tile_dark"}, wall={"brown": "cream", "brown:column": "timber", "brown:1x1": "timber",
+                                              "yellow": "timber", "white": "cream"}),
+    3:  dict(accent="butter", sub="timber", roof_c="thatch", note="버터색 회반죽 + 검은 나무, 초가 지붕",
+             roof={"red": "thatch", "white": "thatch"}, wall={"white": "butter", "gray": "cream", "brown": "timber"}),
+    4:  dict(accent="cream", sub="bottle", roof_c="red", note="크림 회반죽 + 진초록 가게 앞, 기와",
+             roof={"green": "bottle", "white": "cream"},
+             wall={"brown": "cream", "white": "bottle", "green": "bottle", "yellow": "cream"}),
+    5:  dict(accent="barn_red", sub="gray", roof_c="tile_dark", note="붉은 벽돌 + 돌 회색, 묵은 기와",
+             roof={"red": "tile_dark"}, wall={"brown": "barn_red", "white": "gray", "yellow": "gray"}),
+    6:  dict(accent="gray", sub="cream", roof_c="gray", note="돌다리 (자리표시)", roof={}, wall={}),
+    7:  dict(accent="white", sub="timber", roof_c="red", note="흰 회반죽 + 검은 목골조, 기와",
+             roof={}, wall={"brown": "timber", "gray": "cream", "green:1x2": "timber", "yellow": "cream"}),
+    8:  dict(accent="pink", sub="cream", roof_c="red", note="분홍 회반죽 + 크림, 기와",
+             roof={"brown": "red"}, wall={"brown": "pink", "yellow": "cream"}),
+    9:  dict(accent="barn_red", sub="cream", roof_c="tile_dark", note="붉은 벽돌 학교 + 크림 돌림띠, 묵은 기와",
+             roof={"red": "tile_dark"}, wall={"yellow": "barn_red", "white": "cream"}),
+    10: dict(accent="white", sub="glass", roof_c="glass", note="흰 칠 철틀 + 유리",
+             roof={"white": "white", "red": "white"}, wall={"green:column": "white", "yellow": "cream"}),
+    11: dict(accent="white", sub="timber", roof_c="timber", note="흰 회반죽 탑 + 검은 나무 갓",
+             roof={"red": "timber"}, wall={"gray": "white", "white": "cream", "red": "timber", "brown": "timber"}),
+    12: dict(accent="gray", sub="timber", roof_c="blue", note="돌 교회 + 슬레이트 지붕", roof={"red": "blue"}, wall={"red": "timber"}),
 }
 
 
@@ -45,5 +43,4 @@ def recolor(plot: int, block_type: str, color: str) -> str:
     if not s:
         return color
     m = s["roof"] if block_type.startswith("slope") else s["wall"]
-    out = m.get(f"{color}:{block_type}", m.get(color, color))
-    return "cream" if out == "white" else out   # 흰색·크림 통합 (v3)
+    return m.get(f"{color}:{block_type}", m.get(color, color))
