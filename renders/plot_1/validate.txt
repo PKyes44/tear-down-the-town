@@ -5,10 +5,8 @@ PASS  old: 부지 격자 42x38 안에 있음
 PASS  old: 격자 겹침·형식 오류 0개                     
 PASS  old: 떠 있는 블록 0개 (초기 구조 안정)              
 PASS  old: supported_by 필드가 계산값과 일치           
-INFO  old: 위험 블록 비율                           166/1168 = 14.2%
-INFO  old: 지지대 없이 해체 가능                       아니오 (막힌 블록 108개)
-PASS  old: 해체 순서 존재 (지지대 2개 이하)               필요 지지대 2개 (동시 최대 1개, 탐욕법 상한)
-INFO  old: 별 ① 기준 n                           지지대 2개 이하
+INFO  old: 위험 블록 비율                           676/1168 = 57.9%
+PASS  old: 무너뜨리지 않고 끝까지 해체하는 순서 존재            
 PASS  new_A: footprint = plot.json footprint  [42, 38] vs [42, 38]
 PASS  new_A: brick_count = steps 수            1168 vs 1168
 PASS  new_A: steps 의 i 가 0부터 연속               
