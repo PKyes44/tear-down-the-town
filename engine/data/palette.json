@@ -1,10 +1,18 @@
 {
- "brown": "#9A6B4F",
- "gray": "#8E9196",
- "red": "#C4574A",
- "cream": "#EADFC4",
- "green": "#7FA36B",
- "blue": "#6F93B8",
- "yellow": "#E3C15A",
- "white": "#F4F2EC"
+ "brown": "#7A5238",
+ "gray": "#8C877E",
+ "red": "#B0603F",
+ "cream": "#DCCDAA",
+ "green": "#6F8A55",
+ "blue": "#535D68",
+ "yellow": "#CDA852",
+ "white": "#EAE3D2",
+ "barn_red": "#9A4332",
+ "pink": "#D9AE9F",
+ "butter": "#E2C98A",
+ "timber": "#3F3530",
+ "tile_dark": "#8A4934",
+ "thatch": "#9C8457",
+ "bottle": "#3F5E48",
+ "glass": "#8FAEA2"
 }

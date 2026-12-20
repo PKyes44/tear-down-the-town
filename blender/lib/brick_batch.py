@@ -102,7 +102,11 @@ class BrickBatch:
         me.polygons.foreach_set("loop_start", LS.astype(np.int32))
         me.update(calc_edges=True)
         me.polygons.foreach_set("use_smooth", np.ones(len(LS), dtype=bool))
-        me.normals_split_custom_set(np.concatenate(LN).tolist())
+        ln = np.concatenate(LN)
+        try:
+            me.normals_split_custom_set(ln)
+        except Exception:
+            me.normals_split_custom_set(ln.tolist())
         fc = np.concatenate(FC)
         ca = me.color_attributes.new("Col", "FLOAT_COLOR", "FACE")
         ca.data.foreach_set("color", np.hstack([fc, np.ones((len(fc), 1), np.float32)]).ravel())
