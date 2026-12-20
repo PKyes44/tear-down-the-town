@@ -14,8 +14,8 @@ SCHEMES = {
     # 따뜻한 색 건물 = 테라코타·나무 지붕, 차가운 색 건물 = 슬레이트 지붕.
     1:  dict(accent="barn_red", sub="cream", note="헛간 빨강 + 크림, 짙은 나무 지붕",
              roof={}, wall={"red": "barn_red", "white": "cream", "gray": "brown"}),
-    2:  dict(accent="caramel", sub="brown", note="캐러멜 + 짙은 갈색, 테라코타 지붕",
-             roof={}, wall={"brown": "caramel", "yellow": "brown", "white": "brown"}),
+    2:  dict(accent="caramel", sub="brown", note="캐러멜 + 짙은 갈색, 짙은 나무 지붕 (사용자 OK)",
+             roof={"red": "brown"}, wall={"brown": "caramel", "yellow": "brown", "white": "brown"}),
     3:  dict(accent="apricot", sub="cream", note="살구색 + 크림, 테라코타 지붕",
              roof={}, wall={"white": "apricot", "gray": "cream"}),
     4:  dict(accent="teal", sub="cream", note="청록 + 크림, 슬레이트 지붕",
