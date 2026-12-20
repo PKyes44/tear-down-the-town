@@ -6,5 +6,18 @@
  "green": "#6F8A55",
  "blue": "#535D68",
  "yellow": "#CDA852",
- "white": "#EAE3D2"
+ "white": "#EAE3D2",
+ "barn_red": "#9A4332",
+ "amber": "#C28A3C",
+ "apricot": "#D9A27A",
+ "teal": "#3F7470",
+ "moss": "#6F8440",
+ "oxblood": "#7C3A33",
+ "plum": "#7A4A63",
+ "lake": "#5E7E94",
+ "mustard": "#C2962F",
+ "bottle": "#3F5E48",
+ "rose": "#C08880",
+ "navy": "#3E4C66",
+ "glass": "#8FAEA2"
 }

@@ -574,7 +574,6 @@ def plot_data_blocks(bb_ruin, bb_new, p):
     from grid import Block  # noqa
     import view_plot  # noqa
     from aging import moss_amount  # noqa
-    view_plot.BRICK_COLORS.setdefault("glass", "#BFE0E6")   # 부지 10 초안 색 (프리뷰용)
     pl = M.Plot(p["c"], p["cells"], p["facing"], L.ground_z(*p["c"]), p["n"])
     if STATE == "after":
         data = json.loads((d / "new_A.json").read_text(encoding="utf-8"))
@@ -756,6 +755,7 @@ CAMS = {
     "street": dict(pos=(4.0, -13.0, 1.6), target=(16, -5, 2.6), lens=24),  # 잡화점 앞 1인칭
     "square": dict(pos=(-3.0, -16.5, 1.6), target=(-14, -4, 2.4), lens=24),  # 광장 남서쪽 → 빵집
     "bridge": dict(pos=(-1.2, 10.6, 2.2), target=(8, 17, 1.2), lens=22),    # 돌다리·지붕 다리
+    "greenhouse": dict(pos=(17, 12.5, 4.5), target=(29, 30, 2.5), lens=26),  # 온실 정면
     "top": dict(pos=(0, 12, 200), target=(0, 12, 0), lens=0),            # 정사영 평면
 }
 
