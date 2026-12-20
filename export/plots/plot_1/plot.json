@@ -2,8 +2,8 @@
  "plot": 1,
  "ring": 1,
  "grid_origin": [
-  -13.39,
-  -33.99
+  -3.99,
+  -24.99
  ],
  "footprint": [
   42,
@@ -45,8 +45,8 @@
  "self_sufficient_A": true,
  "cam_before_after": {
   "pos": [
-   -4.62,
-   -23.19,
+   4.78,
+   -14.19,
    4.33
   ],
   "rot": [
@@ -55,8 +55,8 @@
    -241.19
   ],
   "target": [
-   -17,
-   -30,
+   -7.6,
+   -21.0,
    2.0
   ],
   "fov": 50
@@ -65,14 +65,14 @@
  "target_blocks": 1168,
  "grid_origin_unit": "m",
  "center_m": [
-  -17,
-  -30
+  -7.6,
+  -21.0
  ],
  "facing": 90,
  "base_z_m": 0.0,
  "sign_m": [
-  -12.39,
-  -30.0
+  -2.99,
+  -21.0
  ],
- "walk_from_workshop_m": 21.9
+ "walk_from_workshop_m": 15.3
 }
