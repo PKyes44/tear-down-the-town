@@ -24,7 +24,7 @@ RIVER = {
     "centerline": [(-62, 12), (-40, 14.5), (-20, 15), (0, 14.5), (15, 14), (30, 12), (45, 9), (62, 6)],
     "width_m": 7.0, "bed_m": -1.6, "bank_m": -0.4,
 }
-FORD = (0.5, 14.5)         # 징검다리 여울 (완성 마을에선 돌 아치 다리)
+FORD = (0.5, 14.5)         # 징검다리 여울 (다리는 부지 6 돌다리 하나)
 
 # 부지 12곳: 이름, 겹, 블록 수(3장 곡선), 칸 크기, 중심, 정면, 해금 공구
 # 정면(facing)은 부지 스레드와 같게 유지한다 (부지 데이터의 로컬 방향).
@@ -36,7 +36,7 @@ PLOTS = [
     dict(n=4,  ring=1, name="잡화점",        blocks=3892,  cells=(72, 62),   c=(15.9, -7.15),  facing=270, tool="mallet"),
     # --- 겹 2 강변 (남쪽 둑 + 다리) ---
     dict(n=5,  ring=2, name="물레방앗간",     blocks=3404,  cells=(64, 56),   c=(-27.2, 2.6),   facing=90,  tool=None),
-    dict(n=6,  ring=2, name="지붕 덮인 다리",  blocks=4868,  cells=(34, 74),   c=(6.25, 14.05),  facing=180, tool="scaffold"),
+    dict(n=6,  ring=2, name="돌다리",  blocks=4868,  cells=(34, 74),   c=(6.25, 14.05),  facing=180, tool="scaffold"),
     dict(n=7,  ring=2, name="여관",          blocks=5840,  cells=(88, 76),   c=(31.0, -5.65),  facing=270, tool="conveyor"),
     dict(n=8,  ring=2, name="빨래터·배 창고",  blocks=4380,  cells=(80, 44),   c=(-9.4, 5.2),    facing=180, tool=None),
     # --- 겹 3 언덕 (강 건너 북쪽) ---

@@ -4,7 +4,7 @@
  "variants": [],
  "self_sufficient_A": null,
  "ring": 2,
- "name": "지붕 덮인 다리",
+ "name": "돌다리",
  "target_blocks": 4868,
  "footprint": [
   34,

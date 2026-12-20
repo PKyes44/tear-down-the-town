@@ -169,7 +169,7 @@ def terrain(x, y):
             z = pz * (1 - t) + z * t
     # 강
     rd = poly_dist(x, y, L.RIVER["centerline"])
-    if 6 in DATA_PLOTS:  # 다리 양끝 둑을 다리 바닥 높이로 (물길은 그대로)
+    if True:  # 다리 양끝 둑을 다리 바닥 높이로 (물길은 그대로)
         p6 = next(p for p in L.PLOTS if p["n"] == 6)
         x0, y0, x1, y1 = L.plot_rect(p6)
         dd = math.hypot(max(x0 - 1 - x, 0, x - x1 - 1), max(y0 - 1 - y, 0, y - y1 - 1))
@@ -610,9 +610,10 @@ def plot_data_blocks(bb_ruin, bb_new, p):
     return len(blocks)
 
 
-def stone_bridge(bb, fx, fy):
-    """완성 마을: 여울 자리에 돌 아치 다리 (레퍼런스 2). 폭 3 m, 길이 = 강폭 + 양쪽 2 m."""
-    half = L.RIVER["width_m"] / 2 + 2.0
+def stone_bridge(bb, fx, fy, half=None, width=3.0, broken=False):
+    """돌 아치 다리 (레퍼런스 2). 부지 6 = 돌다리 (2026-12-20 사용자: 다리는 돌다리 하나만).
+    broken=True 는 폐허: 가운데가 무너지고 난간이 군데군데 빠진 채 돌이 강바닥에 떨어져 있다."""
+    half = half or L.RIVER["width_m"] / 2 + 2.0
     za, zb = terrain(fx, fy - half)[0], terrain(fx, fy + half)[0]
     n = 24
     stone = [(0.60, 0.58, 0.54), (0.54, 0.52, 0.49), (0.66, 0.63, 0.58)]
@@ -621,18 +622,29 @@ def stone_bridge(bb, fx, fy):
         y = fy - half + 2 * half * t
         z = za + (zb - za) * t + 0.55 * math.sin(math.pi * t)
         seg = 2 * half / n + 0.02
-        bb.add(0, 0, M4((fx, y, z + 0.12), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(), size_m=(3.0, round(seg, 3), 0.24))
-        for sx in (-1.4, 1.4):  # 난간 벽
+        gap = broken and abs(t - 0.5) < 0.16
+        if broken:
+            stone = [desat(c_) for c_ in [(0.52, 0.51, 0.47), (0.46, 0.47, 0.42), (0.44, 0.48, 0.36)]]
+        if gap:  # 무너진 가운데: 강바닥에 떨어진 돌
+            for _ in range(3):
+                bb.add(0, 0, M4((fx + rnd.uniform(-width / 2, width / 2), y + rnd.uniform(-0.5, 0.5), L.RIVER["bed_m"] + 0.3),
+                                (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.5, 0.5), rnd.uniform(0, 3))),
+                       lin(rnd.choice(stone)), rnd.random(), size_m=(0.6, 0.45, 0.3))
+            continue
+        bb.add(0, 0, M4((fx, y, z + 0.12), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(), size_m=(width, round(seg, 3), 0.24))
+        for sx in (-(width / 2 - 0.1), width / 2 - 0.1):  # 난간 벽
+            if broken and rnd.random() < 0.45:
+                continue
             bb.add(0, 0, M4((fx + sx, y, z + 0.55), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(), size_m=(0.25, round(seg, 3), 0.6))
         # 아치 아래 채움 (양 끝은 둑까지, 가운데는 아치 틈)
         under = abs(t - 0.5) * 2
         if under > 0.55:
             bot = L.RIVER["bed_m"]
             bb.add(0, 0, M4((fx, y, (z + bot) / 2), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(),
-                   size_m=(2.9, round(seg, 3), round(max(0.2, z - bot), 2)))
+                   size_m=(width - 0.1, round(seg, 3), round(max(0.2, z - bot), 2)))
         else:
             arch_top = z - 0.05 - 0.9 * (1 - (under / 0.55) ** 2) ** 0.5 * 0 - 0.15
-            bb.add(0, 0, M4((fx, y, arch_top - 0.12), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(), size_m=(2.9, round(seg, 3), 0.3))
+            bb.add(0, 0, M4((fx, y, arch_top - 0.12), (0, 0, 0)), lin(rnd.choice(stone)), rnd.random(), size_m=(width - 0.1, round(seg, 3), 0.3))
 
 
 def build_ruins(coll, mat):
@@ -640,6 +652,12 @@ def build_ruins(coll, mat):
     bb_new = BrickBatch()
     report = []
     for p in L.PLOTS:
+        if p["n"] == 6 and not os.environ.get("TDT_PLOT6_DATA"):
+            # 부지 6 = 돌다리 (2026-12-20 사용자 결정). 부지 6 블록 데이터가 돌다리로 다시 나올 때까지 자리표시.
+            x0, y0, x1, y1 = L.plot_rect(p)
+            stone_bridge(bb_new if AFTER else bb, p["c"][0], p["c"][1], half=(y1 - y0) / 2 - 0.5, width=4.0, broken=not AFTER)
+            report.append((6, "stone bridge placeholder", "after" if AFTER else "ruin"))
+            continue
         n_data = plot_data_blocks(bb, bb_new, p)
         if n_data is not None:
             report.append((p["n"], n_data, "data"))
@@ -656,9 +674,7 @@ def build_ruins(coll, mat):
     # 길막 잔해 R1, R2
     # 여울 징검돌
     fx, fy = L.FORD
-    if AFTER:
-        stone_bridge(bb_new, fx, fy)
-    for k in (range(-5, 6) if not AFTER else []):
+    for k in range(-5, 6):   # 여울 징검돌: 부지 6 돌다리를 다시 놓기 전에도 강을 건넌다
         bb.add(0, 0, M4((fx + rnd.uniform(-0.3, 0.3), fy + k * 0.8, -0.85), (0, 0, rnd.uniform(0, 1))),
                lin(desat((0.5, 0.5, 0.48))), rnd.random(), size_m=(0.7, 0.6, 0.35))
     for r in L.RUBBLE:
@@ -754,7 +770,7 @@ CAMS = {
     "workshop": dict(pos=(0.8, 0.5, 1.6), target=(-4, 30, 5), lens=24), # 광장 북쪽 끝 1인칭 → 강·교회
     "street": dict(pos=(4.0, -13.0, 1.6), target=(16, -5, 2.6), lens=24),  # 잡화점 앞 1인칭
     "square": dict(pos=(-3.0, -16.5, 1.6), target=(-14, -4, 2.4), lens=24),  # 광장 남서쪽 → 빵집
-    "bridge": dict(pos=(-1.2, 10.6, 2.2), target=(8, 17, 1.2), lens=22),    # 돌다리·지붕 다리
+    "bridge": dict(pos=(1.4, 3.2, 2.4), target=(6.25, 15, 0.6), lens=24),    # 부지 6 돌다리
     "greenhouse": dict(pos=(17, 12.5, 4.5), target=(29, 30, 2.5), lens=26),  # 온실 정면
     "top": dict(pos=(0, 12, 200), target=(0, 12, 0), lens=0),            # 정사영 평면
 }
