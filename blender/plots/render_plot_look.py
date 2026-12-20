@@ -1,7 +1,7 @@
 """부지 블록 데이터 → 전/후 비교 렌더 (새 매트 재질 look.py + 실제 블록 메쉬 brick_batch.py, Cycles CPU).
 
   blender -b --python blender/plots/render_plot_look.py -- <old.json|new_X.json> <plot.json> <out.png> [samples] [cam]
-cam: plot (기본, plot.json cam_before_after = 게임 속 전/후 컷과 같은 구도) | near (정면 3/4 가까이)
+cam: plot (기본, plot.json cam_before_after = 게임 속 전/후 컷과 같은 구도) | wide (같은 방향, 1.45배 뒤) | near (정면 왼쪽 3/4)
 old.json 은 폐허 룩(상태·이끼 색, 채도↓, ruin=1), new_*.json 은 깨끗한 룩.
 좌표: 부지 로컬 미터 (칸 (0,0) 모서리 = 원점). 강은 town.json 기준 위치에 수면 판으로만 표시.
 """
@@ -117,12 +117,15 @@ coll.objects.link(sun)
 
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cb = plot["cam_before_after"]
-if CAM == "plot":
+if CAM in ("plot", "wide"):
     pos, tgt = to_local(cb["pos"]), to_local(cb["target"])
+    if CAM == "wide":  # 같은 방향에서 뒤로 물러나 높은 지붕·굴뚝까지 (2026-12-20 건물이 커짐)
+        tgt = tgt + Vector((0, 0, 2.2))
+        pos = tgt + (pos - tgt) * 1.45
     cam.data.angle = math.radians(cb.get("fov", 50))
 else:
-    tgt = Vector((fw / 2, fd / 2, 1.6))
-    pos = tgt + Vector((-0.55, -1.0, 0.5)).normalized() * max(fw, fd) * 1.45
+    tgt = Vector((fw / 2, fd / 2, 3.6))
+    pos = tgt + Vector((-0.55, -1.0, 0.5)).normalized() * max(fw, fd) * 1.9
     cam.data.angle = math.radians(50)
 cam.location = pos
 cam.rotation_euler = (tgt - pos).to_track_quat("-Z", "Y").to_euler()
