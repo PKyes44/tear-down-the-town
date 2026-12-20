@@ -1,14 +1,14 @@
-"""부지 12 "돌 교회·종탑" 생성기 (피날레 랜드마크, 3겹 언덕).
+"""부지 12 "돌 교회·종탑" 생성기 (피날레 랜드마크). v2 (2026-12-20): 건물 지침 BUILDING_BRIEF.md + 색 v6.
 
-  python -I blender/plots/plot_12.py            -> export/plots/plot_12/{old,new_A,parts}.json + plot.json supply 갱신
-  python -I blender/plots/plot_12.py --preview  -> 데이터만 /tmp/plot12_preview/ 에 (스펙 시안용, 검증 생략)
+  python -I blender/plots/plot_12.py            -> export/plots/plot_12/{old,new_A}.json + plot.json supply 갱신
+  python -I blender/plots/plot_12.py --preview  -> 데이터만 /tmp/plot12_preview/ 에 (스펙 시안용)
 
-순수 Python (bpy 불필요). 시드 고정이라 다시 돌리면 같은 결과.
-plot_1.py 와 같은 방식: 재건 A 를 먼저 짓고, 폐허(old) = 같은 블록 집합을 무너뜨린 것 (블록은 사라지지 않고
-마당·본당 안에 떨어져 있다). 그래서 철거한 블록 그대로 재건할 수 있다 (CLAUDE.md 1장, 2026-12-17).
+순수 Python. 시드 고정. plot_1.py 와 같은 방식: 재건 A 를 먼저 짓고, 폐허(old) = 같은 블록 집합을 무너뜨린 것
+(블록은 사라지지 않고 떨어져 있다) → 철거한 블록 그대로 재건 (CLAUDE.md 1장).
 
-부지 로컬 격자: x 0..109 (서→동), y 0..149 (정면=남쪽 y=0 → 북쪽). 정면 방향 180 (plot.json facing).
-배치 (y 순서): 앞마당 0~21 | 종탑 22~43 | 본당 44~127 | 성단 128~147.
+영국 시골 교회형: 정면(남, y=0) 종탑 + 슬레이트 첨탑, 본당 + 양옆 측랑(외쪽 지붕), 뒤 성단, 북서 제의실(굴뚝).
+벽은 한 겹. 부지 110x150칸 중 건물 바닥 70% 이상.
+색 (recolor.py v6 부지 12): 벽 돌 회색, 문·창틀·의자 검은 목골조(timber), 지붕 슬레이트(blue), 모서리·돌림띠 크림.
 """
 from __future__ import annotations
 
@@ -28,43 +28,37 @@ PLOT = 12
 TARGET = 14603
 FW, FD = 110, 150
 
-# 종탑
-TX0, TY0, TS = 44, 22, 22
+STONE, TRIM, ROOF, WOOD, LEAF, FLOWER = "gray", "cream", "blue", "timber", "green", "white"
+
+# 종탑 (정면 가운데, 부지 앞 가장자리에 붙음)
+TX0, TY0, TS = 42, 0, 26
 TX1, TY1 = TX0 + TS - 1, TY0 + TS - 1
-T_TOP = 60                       # 종탑 몸통 마지막 단 (흰 처마 띠)
-BELL0 = 49                       # 종루 시작 단 (흰 벽)
+T_TOP = 58
 # 본당
-NX0, NY0, NW_, ND = 28, 44, 54, 84
-NX1, NY1 = NX0 + NW_ - 1, NY0 + ND - 1
-N_TOP = 26                       # 본당 벽 마지막 단 (흰 처마 띠)
-N_WIN_Y = [NY0 + 8 + 16 * i for i in range(5)]
+NX0, NX1, NY0, NY1, N_TOP = 28, 81, 26, 125, 30
+# 측랑 (외쪽 지붕)
+AW = 20
+LX0, RX1 = NX0 - AW, NX1 + AW          # 8, 101
+SY0, SY1, S_TOP = NY0 + 2, NY1, 9
 # 성단
-AX0, AX1, AY0, AY1 = 38, 71, NY1 + 1, NY1 + 20
-A_TOP = 18
+CX0, CX1, CY0, CY1, C_TOP = 31, 78, NY1 + 1, FD - 1, 20
+# 제의실 (굴뚝)
+VX0, VX1, VY0, VY1, V_TOP = 8, 27, 128, 147, 20
 
-STONE, TRIM, ROOF, WOOD, LEAF, GOLD = "gray", "white", "red", "brown", "green", "yellow"
-
-WOPT = [('2x6', 0), ('2x6', 90), ('2x4', 0), ('2x4', 90), ('2x3', 0), ('2x3', 90), ('1x6', 0), ('1x6', 90),
-        ('1x4', 0), ('1x4', 90), ('1x3', 0), ('1x3', 90), ('2x2', 0), ('1x2', 0), ('1x2', 90), ('1x1', 0)]
+W1 = [('1x6', 0), ('1x6', 90), ('1x4', 0), ('1x4', 90), ('1x3', 0), ('1x3', 90), ('1x2', 0), ('1x2', 90), ('1x1', 0)]
 
 
 class B:
-    """plot_1.B 와 같은 쌓기 도우미 + 받침 검사 (아래 받침 없는 블록은 놓지 않는다)."""
+    """쌓기 도우미. put/fill 은 아래 받침이 있는 블록만 놓는다 (위에 매달린 블록 금지)."""
 
     def __init__(s):
         s.g = Grid(); s.steps = []; s.tag = {}
 
-    def put(s, t, x, y, L, rot, c, tag="", check=True):
-        b = Block(len(s.steps), t, c, (x, y, L), rot)
-        if check and not s.ok(b):
+    def ok(s, b):
+        if not all(0 <= x < FW and 0 <= y < FD for x, y in b.cells()):
             return False
-        s.g.place(b); s.steps.append(b); s.tag[b.id] = tag
-        return True
-
-    def free(s, b):
-        return all((x, y, b.layer) not in s.g.occ for x, y in b.cells())
-
-    def supported(s, b):
+        if any((x, y, b.layer) in s.g.occ for x, y in b.cells()):
+            return False
         if b.layer == 0:
             return True
         for x, y in b.bottom_contact():
@@ -73,10 +67,14 @@ class B:
                 return True
         return False
 
-    def ok(s, b):
-        return s.free(b) and s.supported(b)
+    def put(s, t, x, y, L, rot, c, tag=""):
+        b = Block(len(s.steps), t, c, (x, y, L), rot)
+        if not s.ok(b):
+            return False
+        s.g.place(b); s.steps.append(b); s.tag[b.id] = tag
+        return True
 
-    def fill(s, cells, L, c, opts, mix=True, tag=""):
+    def fill(s, cells, L, c, opts=W1, mix=True, tag=""):
         cells = set(cells)
         rr = random.Random(L * 7919 + len(s.steps))
         for (x, y) in sorted(cells):
@@ -87,277 +85,231 @@ class B:
                 big = [q for q in o if q[0] != '1x1']
                 rr.shuffle(big); o = big + [q for q in o if q[0] == '1x1']
             for t, rot in o:
-                b = Block(-1, t, c, (x, y, L), rot)
+                b = Block(len(s.steps), t, c, (x, y, L), rot)
                 if all(cc in cells for cc in b.cells()) and s.ok(b):
-                    s.put(t, x, y, L, rot, c, tag, check=False)
+                    s.g.place(b); s.steps.append(b); s.tag[b.id] = tag
                     break
 
 
-def ring(x0, y0, x1, y1, t=2):
-    return {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)
-            if x < x0 + t or x > x1 - t or y < y0 + t or y > y1 - t}
+def line_x(x0, x1, y):
+    return {(x, y) for x in range(x0, x1 + 1)}
 
 
-def corners(x0, y0, x1, y1):
-    return [(x0, y0), (x1 - 1, y0), (x0, y1 - 1), (x1 - 1, y1 - 1)]
+def line_y(x, y0, y1):
+    return {(x, y) for y in range(y0, y1 + 1)}
 
 
-def gable_roof(s, x0, x1, y0, y1, L0, gables, tag, gcolor=STONE):
-    """plot_1 마구간 지붕과 같은 맞배지붕: 용마루는 y 방향, 한 단에 1칸씩 좁아진다.
-    gables: 박공벽을 둘 끝 ('f' = y0 쪽, 'b' = y1 쪽)."""
+def walls(s, segs, L0, top, tag, wins=(), quoins=(), band=(), door=None):
+    """한 겹 벽. wins = [(axis, a, b0, w, l0, l1)] axis 'x' = x 방향 벽(y=b0, x=a..a+w-1), 'y' = y 방향 벽(x=b0, y=a..).
+    창: 아래 크림 창턱, 옆 검은 나무 틀, 위 크림 아치 (w=2 → arch 1x4, w=4 → arch6).
+    quoins = 크림 모서리 칸 (짝수 단). band = 크림 돌림띠 단. door = (axis, a, b0, w, top) 검은 나무 문."""
+    for L in range(L0, top + 1):
+        cells = set(segs)
+        for ax, a, b0, w, l0, l1 in wins:
+            op = {(a + i, b0) for i in range(w)} if ax == 'x' else {(b0, a + i) for i in range(w)}
+            jb = {(a - 1, b0), (a + w, b0)} if ax == 'x' else {(b0, a - 1), (b0, a + w)}
+            sx, sy = (a - 1, b0) if ax == 'x' else (b0, a - 1)
+            r = 90 if ax == 'x' else 0
+            if L == l0 - 1:
+                s.put('1x6' if w == 4 else '1x4', sx, sy, L, r, TRIM, tag + "_win")
+            if l0 <= L <= l1:
+                cells -= op
+                for (x, y) in jb & cells:
+                    s.put('1x1', x, y, L, 0, WOOD, tag + "_win")
+            if L == l1 + 1:
+                s.put('arch6' if w == 4 else 'arch', sx, sy, L, r, TRIM, tag + "_win")
+        if door:
+            ax, a, b0, w, dtop = door
+            op = {(a + i, b0) for i in range(w)} if ax == 'x' else {(b0, a + i) for i in range(w)}
+            fr = {(a - 1, b0), (a + w, b0)} if ax == 'x' else {(b0, a - 1), (b0, a + w)}
+            if L <= dtop:
+                s.fill(op, L, WOOD, [('1x6', 90), ('1x4', 90), ('1x3', 90), ('1x2', 90), ('1x1', 0)] if ax == 'x'
+                       else [('1x4', 0), ('1x3', 0), ('1x2', 0), ('1x1', 0)], mix=False, tag=tag + "_door")
+                for (x, y) in fr:
+                    s.put('1x1', x, y, L, 0, TRIM, tag + "_door")
+            elif L == dtop + 1:
+                span = {(a - 1 + i, b0) for i in range(w + 2)} if ax == 'x' else {(b0, a - 1 + i) for i in range(w + 2)}
+                s.fill(span, L, TRIM, [('1x6', 90), ('1x4', 90), ('1x2', 90), ('1x1', 0)] if ax == 'x'
+                       else [('1x6', 0), ('1x4', 0), ('1x2', 0), ('1x1', 0)], mix=False, tag=tag + "_door")
+        if L % 2 == 0:
+            for (x, y) in quoins:
+                if (x, y) in cells:
+                    s.put('1x1', x, y, L, 0, TRIM, tag + "_wall")
+        s.fill(cells, L, TRIM if (L in band or L == top) else STONE, tag=tag + "_wall")
+
+
+def gable_roof(s, x0, x1, y0, y1, L0, gables, tag, ov=1):
+    """맞배지붕: 용마루 y 방향, 한 단에 1칸씩 (약 50°), 처마 ov 칸 돌출. 박공벽은 한 겹."""
     L = L0; k = 0
     while True:
-        xl, xr = x0 + k, x1 - 1 - k
+        xl, xr = x0 - ov + k, x1 + ov - 1 - k
         if xr - xl < 2:
             break
         rq = random.Random(L * 31 + x0)
         for y in range(y0, y1 + 1, 2):
             for xx, rt in ((xl, 270), (xr, 90)):
-                if rq.random() < 0.35:
+                if rq.random() < 0.08 or not s.put('slope', xx, y, L, rt, ROOF, tag + "_roof"):
                     s.put('slope12', xx, y, L, rt, ROOF, tag + "_roof"); s.put('slope12', xx, y + 1, L, rt, ROOF, tag + "_roof")
-                else:
-                    s.put('slope', xx, y, L, rt, ROOF, tag + "_roof")
         gab = set()
         if 'f' in gables:
-            gab |= {(x, y) for x in range(xl + 2, xr) for y in (y0, y0 + 1)}
+            gab |= line_x(max(xl + 2, x0), min(xr - 1, x1), y0)
         if 'b' in gables:
-            gab |= {(x, y) for x in range(xl + 2, xr) for y in (y1 - 1, y1)}
-        s.fill(gab, L, gcolor, WOPT, tag=tag + "_gable")
+            gab |= line_x(max(xl + 2, x0), min(xr - 1, x1), y1)
+        s.fill(gab, L, STONE, tag=tag + "_gable")
         L += 1; k += 1
-    s.fill({(x, y) for x in range(xl, xr + 2) for y in range(y0, y1 + 1)}, L, TRIM,
-           [('2x6', 0), ('2x4', 0), ('2x2', 0), ('1x2', 0)], mix=False, tag=tag + "_roof")
+    s.fill({(x, y) for x in range(xl, xr + 2) for y in range(y0, y1 + 1)}, L, STONE,
+           [('2x6', 0), ('2x4', 0), ('2x2', 0), ('1x2', 0), ('1x1', 0)], mix=False, tag=tag + "_roof")
     return L
+
+
+def lean_to(s, xo, xi, y0, y1, L0, tag):
+    """측랑 외쪽 지붕: 바깥 벽 xo 에서 본당 쪽 xi 로 한 단에 1칸씩 올라간다 (처마 1칸). 끝벽(y0, y1) 삼각형."""
+    step = 1 if xi > xo else -1
+    rot = 270 if step > 0 else 90
+    k = 0
+    while True:
+        xs = xo - 1 + k if step > 0 else xo - k        # 경사 블록 2칸의 최소 x
+        if (step > 0 and xs + 1 > xi) or (step < 0 and xs < xi):
+            break
+        L = L0 + k
+        rq = random.Random(L * 17 + xo)
+        for y in range(y0, y1 + 1, 2):
+            if rq.random() < 0.08 or not s.put('slope', xs, y, L, rot, ROOF, tag + "_roof"):
+                s.put('slope12', xs, y, L, rot, ROOF, tag + "_roof"); s.put('slope12', xs, y + 1, L, rot, ROOF, tag + "_roof")
+        a, b = (xs + 2, xi) if step > 0 else (xi, xs - 1)
+        if a <= b:
+            s.fill(line_x(a, b, y0) | line_x(a, b, y1), L, STONE, tag=tag + "_gable")
+        k += 1
+    return L0 + k
 
 
 def build_tower(s):
     x0, y0, x1, y1 = TX0, TY0, TX1, TY1
-    rg = ring(x0, y0, x1, y1)
-    cx = x0 + TS // 2  # 54 (중심 칸 = 54,55)
-    door_x = (cx - 4, cx + 3)                  # 문 8칸 (51..58)
-    for L in range(0, T_TOP + 1):
-        cells = set(rg)
-        col = TRIM if L >= BELL0 else STONE
-        # 문: 1~9단 8칸, 7·8단에 한 칸씩 좁히고 10단에 큰 아치
-        if 1 <= L <= 9:
-            st_ = {7: 1, 8: 2, 9: 2}.get(L, 0)
-            op = {(x, y) for x in range(door_x[0] + st_, door_x[1] - st_ + 1) for y in (y0, y0 + 1)}
-            cells -= op
-            if L <= 8:  # 문짝 (갈색, 안쪽 줄 y0+1)
-                s.fill({(x, y0 + 1) for x in range(door_x[0] + st_, door_x[1] - st_ + 1)}, L, WOOD,
-                       [('1x4', 90), ('1x2', 90), ('1x1', 0)], mix=False, tag="tower_door")
-        if L == 10:
-            for y in (y0, y0 + 1):
-                s.put('arch6', door_x[0] + 1, y, L, 90, TRIM, "tower_door")
-        # 좁은 창: 앞·옆면 20~25, 32~37단 (2칸), 위에 아치 1x4
-        for (w0, w1) in ((20, 25), (32, 37)):
-            slots = [((cx - 1, y0), 'f'), ((x0, cx - 1), 'l'), ((x1 - 1, cx - 1), 'r')]
-            for (sx, sy), side in slots:
-                if side == 'f':
-                    win = {(x, y) for x in (sx, sx + 1) for y in (y0, y0 + 1)}
-                else:
-                    win = {(x, y) for x in (sx, sx + 1) for y in (sy, sy + 1)}
-                if w0 <= L <= w1:
-                    cells -= win
-                if L == w1 + 1:
-                    if side == 'f':
-                        for y in (y0, y0 + 1): s.put('arch', sx - 1, y, L, 90, TRIM, "tower_win")
-                    else:
-                        for x in (sx, sx + 1): s.put('arch', x, sy - 1, L, 0, TRIM, "tower_win")
-        # 시계 (앞면 42~47단): 흰 판 + 노랑 가운데
-        if 42 <= L <= 47:
-            face = {(x, y) for x in range(cx - 4, cx + 4) for y in (y0, y0 + 1)}
-            mid = {(x, y) for x in range(cx - 2, cx + 2) for y in (y0, y0 + 1)} if 43 <= L <= 46 else set()
-            s.fill(mid & cells, L, GOLD, [('2x2', 0), ('1x2', 90)], mix=False, tag="tower_clock")
-            s.fill((face - mid) & cells, L, TRIM, [('2x2', 0), ('1x2', 90), ('1x1', 0)], mix=False, tag="tower_clock")
-        # 종루: 51~57단 각 면에 4칸 개구부 2개, 58단 큰 아치
-        if 51 <= L <= 58:
-            for off in (5, 13):
-                fr = {(x0 + off + i, y) for i in range(4) for y in (y0, y0 + 1, y1 - 1, y1)}
-                sd = {(x, y0 + off + i) for i in range(4) for x in (x0, x0 + 1, x1 - 1, x1)}
-                if L <= 57:
-                    cells -= fr | sd
-                else:
-                    for y in (y0, y0 + 1, y1 - 1, y1): s.put('arch6', x0 + off - 1, y, L, 90, TRIM, "tower_belfry")
-                    for x in (x0, x0 + 1, x1 - 1, x1): s.put('arch6', x, y0 + off - 1, L, 0, TRIM, "tower_belfry")
-        # 모서리 돌 (흰, 짝수 단)
-        if L % 2 == 0 and L < BELL0:
-            for (qx, qy) in corners(x0, y0, x1 + 1, y1 + 1):
-                if all(((qx + i, qy + j) in cells) for i in (0, 1) for j in (0, 1)):
-                    s.put('2x2', qx, qy, L, 0, TRIM, "tower_wall")
-        if L == T_TOP or L == BELL0:
-            s.fill(cells, L, TRIM, WOPT, tag="tower_wall")
-        else:
-            s.fill(cells, L, col, WOPT, tag="tower_wall")
-        # 종 기둥 (안쪽 가운데, 갈색 2x2) → 50단까지
-        if L <= 50:
-            s.put('2x2', cx - 1, y0 + TS // 2 - 1, L, 0, WOOD, "tower_bell")
-    # 종 (노랑): 기둥 꼭대기에 십자 모양
-    by = y0 + TS // 2 - 1
-    s.put('2x6', cx - 1, by - 2, 51, 0, GOLD, "tower_bell")
-    s.put('2x6', cx - 3, by, 52, 90, GOLD, "tower_bell")
-    s.put('2x4', cx - 1, by - 1, 53, 0, GOLD, "tower_bell")
-    s.put('2x2', cx - 1, by, 54, 0, GOLD, "tower_bell")
-    s.put('2x2', cx - 1, by, 55, 0, WOOD, "tower_bell")
-    # 첨탑: 사면 경사, 한 단에 1칸씩
+    rg = line_x(x0, x1, y0) | line_x(x0, x1, y1) | line_y(x0, y0, y1) | line_y(x1, y0, y1)
+    cx = x0 + TS // 2
+    q = {(x0, y0), (x1, y0), (x0, y1), (x1, y1), (x0 + 1, y0), (x1 - 1, y0), (x0, y0 + 1), (x1, y0 + 1)}
+    wins = []
+    for (l0, l1) in ((23, 30), (37, 42)):           # 좁은 창 (2칸) 앞·옆
+        wins += [('x', cx - 1, y0, 2, l0, l1), ('y', y0 + 12, x0, 2, l0, l1), ('y', y0 + 12, x1, 2, l0, l1)]
+    for i in (6, 16):                                  # 종루 큰 창 (4칸, 사면 2개씩)
+        wins += [('x', x0 + i, y0, 4, 47, 55), ('x', x0 + i, y1, 4, 47, 55),
+                 ('y', y0 + i, x0, 4, 47, 55), ('y', y0 + i, x1, 4, 47, 55)]
+    walls(s, rg, 0, T_TOP, "tower", wins=wins, quoins=q, band=(20, 35, 45), door=('x', cx - 3, y0, 6, 12))
+    # 슬레이트 첨탑: 벽 위에서 바로 시작, 2단에 1칸씩 (약 67°, 가파름)
     L = T_TOP + 1; k = 0
     while True:
         a0, b0, a1, b1 = x0 + k, y0 + k, x1 - k, y1 - k
-        wdt = a1 - a0 + 1
-        if wdt < 4:
+        if a1 - a0 + 1 < 4:
             break
-        for (qx, qy) in corners(a0, b0, a1 + 1, b1 + 1):
+        if k > 0:
+            s.fill(line_x(a0, a1, b0) | line_x(a0, a1, b1) | line_y(a0, b0, b1) | line_y(a1, b0, b1), L, ROOF,
+                   [('1x6', 0), ('1x6', 90), ('1x4', 0), ('1x4', 90), ('1x2', 0), ('1x2', 90), ('1x1', 0)], tag="spire")
+            L += 1
+        for (qx, qy) in ((a0, b0), (a1 - 1, b0), (a0, b1 - 1), (a1 - 1, b1 - 1)):
             s.put('2x2', qx, qy, L, 0, ROOF, "spire")
         for y in range(b0 + 2, b1 - 1, 2):
             s.put('slope', a0, y, L, 270, ROOF, "spire"); s.put('slope', a1 - 1, y, L, 90, ROOF, "spire")
         for x in range(a0 + 2, a1 - 1, 2):
             s.put('slope', x, b0, L, 0, ROOF, "spire"); s.put('slope', x, b1 - 1, L, 180, ROOF, "spire")
         L += 1; k += 1
-    s.put('2x2', cx - 1, y0 + TS // 2 - 1, L, 0, ROOF, "spire")
-    for i in range(3):
-        s.put('column', cx - 1, y0 + TS // 2 - 1, L + 1 + i, 0, TRIM, "spire")
-    s.put('1x1', cx - 1, y0 + TS // 2 - 1, L + 4, 0, GOLD, "spire")
+    s.fill({(x, y) for x in range(a0, a1 + 1) for y in range(b0, b1 + 1)}, L, ROOF, [('2x2', 0), ('1x2', 0), ('1x1', 0)], mix=False, tag="spire")
+    for i in range(1, 4):
+        s.put('column', a0 + 1, b0 + 1, L + i, 0, TRIM, "spire")
+    s.put('1x1', a0 + 1, b0 + 1, L + 4, 0, "yellow", "spire")
 
 
-def build_walls(s, x0, y0, x1, y1, top, wins, tag, open_front=False, win_layers=(6, 15)):
-    """돌벽 링 + 흰 모서리·창틀·처마 띠. wins = [(side, start)] side: l/r(옆벽, y 방향 4칸), b(뒷벽, x 방향 4칸)."""
-    rg = ring(x0, y0, x1, y1)
-    if open_front:
-        rg = {(x, y) for (x, y) in rg if not (y < y0 + 2 and x0 + 2 <= x <= x1 - 2)}
-    w0, w1 = win_layers
-    for L in range(0, top + 1):
-        cells = set(rg)
-        jamb = set()
-        for side, a in wins:
-            if side in 'lr':
-                xs = (x0, x0 + 1) if side == 'l' else (x1 - 1, x1)
-                op = {(x, y) for x in xs for y in range(a, a + 4)}
-                jb = {(x, y) for x in xs for y in (a - 1, a + 4)}
-                if L == w0 - 1:
-                    for x in xs[:1]:
-                        s.put('2x6', x, a - 1, L, 0, TRIM, tag + "_win")
-                if w0 <= L <= w1:
-                    cells -= op; jamb |= jb
-                if L == w1 + 1:
-                    for x in xs: s.put('arch6', x, a - 1, L, 0, TRIM, tag + "_win")
-            else:
-                ys = (y1 - 1, y1)
-                op = {(x, y) for x in range(a, a + 4) for y in ys}
-                jb = {(x, y) for x in (a - 1, a + 4) for y in ys}
-                if L == w0 - 1:
-                    s.put('2x6', a - 1, ys[0], L, 90, TRIM, tag + "_win")
-                if w0 <= L <= w1:
-                    cells -= op; jamb |= jb
-                if L == w1 + 1:
-                    for y in ys: s.put('arch6', a - 1, y, L, 90, TRIM, tag + "_win")
-        s.fill(jamb & cells, L, TRIM, [('1x2', 90), ('1x2', 0), ('1x1', 0)], mix=False, tag=tag + "_win")
-        if L % 2 == 0:
-            for (qx, qy) in corners(x0, y0, x1 + 1, y1 + 1):
-                if all(((qx + i, qy + j) in cells) for i in (0, 1) for j in (0, 1)):
-                    s.put('2x2', qx, qy, L, 0, TRIM, tag + "_wall")
-        s.fill(cells, L, TRIM if L == top else STONE, WOPT, tag=tag + "_wall")
-
-
-def checker_floor(s, x0, y0, x1, y1, tag, aisle=None):
-    """바닥 0단: 흰·회색 2x2 체크무늬 (aisle = 빨강 깔개 x 범위)."""
-    for x in range(x0, x1, 2):
-        for y in range(y0, y1, 2):
-            if aisle and aisle[0] <= x <= aisle[1]:
-                c = ROOF
-            else:
-                c = TRIM if ((x - x0) // 2 + (y - y0) // 2) % 2 else STONE
-            s.put('2x2', x, y, 0, 0, c, tag)
+def build_church(s):
+    build_tower(s)
+    # 본당: 측랑 지붕 위로 고창 (쌍창)
+    seg = line_x(NX0, NX1, NY0) | line_x(NX0, NX1, NY1) | line_y(NX0, NY0, NY1) | line_y(NX1, NY0, NY1)
+    wins = []
+    for x in (NX0 + 4, NX1 - 7):      # 앞벽 양옆 (종탑 밖으로 보이는 곳)
+        wins.append(('x', x, NY0, 4, 14, 24))
+    walls(s, seg, 0, N_TOP, "nave", wins=wins, quoins={(NX0, NY0), (NX1, NY0), (NX0, NY1), (NX1, NY1)})
+    gable_roof(s, NX0, NX1, NY0, NY1, N_TOP + 1, "fb", "nave")
+    # 측랑 2개 (외쪽 지붕)
+    for side in ('l', 'r'):
+        xo = LX0 if side == 'l' else RX1
+        xi = NX0 - 1 if side == 'l' else NX1 + 1
+        a, b = sorted((xo, xi))
+        seg = line_y(xo, SY0, SY1) | line_x(a, b, SY0) | line_x(a, b, SY1)
+        wins = [('y', SY0 + 8 + 16 * i, xo, 4, 2, 7) for i in range(6) if SY0 + 12 + 16 * i <= SY1 - 2]
+        wins.append(('x', a + 4 if side == 'l' else b - 7, SY0, 4, 2, 7))
+        door = ('x', (a + b) // 2 + 2, SY0, 4, 7) if side == 'r' else None   # 남쪽 옆문
+        walls(s, seg, 0, S_TOP, "aisle_" + side, wins=wins, door=door, quoins={(xo, SY0), (xo, SY1)})
+        lean_to(s, xo, xi, SY0, SY1, S_TOP + 1, "aisle_" + side)
+    # 성단: 뒷벽 세 창 (가운데 높게)
+    seg = line_y(CX0, CY0, CY1) | line_y(CX1, CY0, CY1) | line_x(CX0, CX1, CY1)
+    m = (CX0 + CX1) // 2
+    wins = [('x', m - 8, CY1, 4, 5, 13), ('x', m - 2, CY1, 4, 4, 15), ('x', m + 4, CY1, 4, 5, 13),
+            ('y', CY0 + 5, CX0, 4, 5, 12), ('y', CY0 + 14, CX0, 4, 5, 12), ('y', CY0 + 5, CX1, 4, 5, 12), ('y', CY0 + 14, CX1, 4, 5, 12)]
+    walls(s, seg, 0, C_TOP, "chancel", wins=wins, quoins={(CX0, CY1), (CX1, CY1)})
+    gable_roof(s, CX0, CX1, CY0, CY1, C_TOP + 1, "b", "chancel")
+    # 제의실 + 바깥 굴뚝
+    seg = line_x(VX0, VX1, VY0) | line_x(VX0, VX1, VY1) | line_y(VX0, VY0, VY1) | line_y(VX1, VY0, VY1)
+    walls(s, seg, 0, V_TOP, "vestry", wins=[('y', VY0 + 4, VX0, 2, 5, 11), ('y', VY0 + 13, VX0, 2, 5, 11), ('x', VX0 + 8, VY1, 4, 5, 11)],
+          door=('y', VY0 + 8, VX1, 3, 9), quoins={(VX0, VY0), (VX1, VY0), (VX0, VY1), (VX1, VY1)})
+    top = gable_roof(s, VX0, VX1, VY0, VY1, V_TOP + 1, "fb", "vestry")
+    for L in range(0, top + 4):
+        s.fill({(x, y) for x in (VX0 - 3, VX0 - 2) for y in (VY0 + 9, VY0 + 10)}, L,
+               TRIM if L >= top + 2 else STONE, [('2x2', 0), ('1x2', 0), ('1x1', 0)], mix=False, tag="vestry_chimney")
 
 
 def build_inside(s):
-    checker_floor(s, NX0 + 2, NY0 + 2, NX1 - 1, NY1 - 1, "floor", aisle=(53, 55))
-    checker_floor(s, AX0 + 2, AY0, AX1 - 1, AY1 - 1, "floor")
-    checker_floor(s, TX0 + 2, TY0 + 2, TX1 - 1, TY1 - 1, "floor")
-    # 긴 의자: 2열 x 8줄. 1단 앉는 판 2칸, 2단 등받이 1칸(앞쪽 -y)
-    for i in range(8):
-        r = NY0 + 12 + 7 * i
-        for xa in (NX0 + 6, NX0 + 30):
-            s.fill({(x, y) for x in range(xa, xa + 18) for y in (r, r + 1)}, 1, WOOD,
+    """본당 바닥 0단 (돌 2x2, 가운데 통로 크림) + 검은 나무 의자 + 제단."""
+    s.fill({(x, y) for x in range(53, 57) for y in range(NY0 + 1, NY1 - 10)}, 0, TRIM, [('2x6', 0), ('2x4', 0), ('2x2', 0)], mix=False, tag="floor")
+    for i in range(9):
+        r = NY0 + 12 + 8 * i
+        for xa in (NX0 + 5, NX0 + 31):
+            s.fill({(x, y) for x in range(xa, xa + 18) for y in (r, r + 1)}, 0, WOOD,
                    [('2x6', 90), ('2x4', 90), ('2x3', 90), ('2x2', 0)], mix=False, tag="pews")
-            s.fill({(x, r) for x in range(xa, xa + 18)}, 2, WOOD, [('1x6', 90), ('1x4', 90), ('1x2', 90)], mix=False, tag="pews")
-    # 제단 (흰 3단) + 노랑 촛대
+            s.fill({(x, r) for x in range(xa, xa + 18)}, 1, WOOD, [('1x6', 90), ('1x4', 90), ('1x2', 90)], mix=False, tag="pews")
     alt = {(x, y) for x in range(48, 62) for y in range(NY1 - 9, NY1 - 5)}
-    for L in range(1, 4):
+    for L in range(0, 3):
         s.fill(alt, L, TRIM, [('2x6', 90), ('2x4', 90), ('2x2', 0), ('1x2', 0)], mix=False, tag="altar")
-    for x in (49, 60):
-        s.put('column', x, NY1 - 8, 4, 0, GOLD, "altar"); s.put('1x1', x, NY1 - 8, 5, 0, GOLD, "altar")
+
+
+def outside(x, y):
+    """건물 바깥 땅인가 (마당 장식·풀 자리)."""
+    return not ((TX0 <= x <= TX1 and TY0 <= y <= TY1) or (NX0 <= x <= NX1 and NY0 <= y <= NY1)
+                or (LX0 - 1 <= x <= NX0 and SY0 <= y <= SY1) or (NX1 <= x <= RX1 + 1 and SY0 <= y <= SY1)
+                or (CX0 <= x <= CX1 and CY0 <= y <= CY1) or (VX0 - 3 <= x <= VX1 and VY0 <= y <= VY1))
 
 
 def build_yard(s):
-    # 돌 포장길 (정문 → 종탑 문)
-    s.fill({(x, y) for x in range(49, 61) for y in range(0, TY0)}, 0, STONE,
-           [('2x3', 0), ('2x3', 90), ('2x2', 0), ('1x3', 90), ('1x2', 0), ('1x1', 0)], tag="yard_path")
-    # 낮은 돌담 (1칸 두께, 2단 + 흰 갓돌) — 앞과 양옆, 정문 자리 비움
-    wall = {(x, 1) for x in range(2, 108) if not 47 <= x <= 62}
-    wall |= {(x, y) for x in (2, 107) for y in range(1, FD - 1)}
-    for L in range(2):
-        s.fill(wall, L, STONE, [('1x6', 90), ('1x6', 0), ('1x4', 90), ('1x4', 0), ('1x3', 90), ('1x3', 0), ('1x2', 90), ('1x2', 0), ('1x1', 0)], tag="yard_wall")
-    s.fill(wall, 2, TRIM, [('1x6', 90), ('1x6', 0), ('1x4', 90), ('1x4', 0), ('1x2', 90), ('1x2', 0), ('1x1', 0)], tag="yard_wall")
-    for x in (47, 62):  # 정문 기둥
-        for L in range(5):
-            s.put('column', x, 1, L, 0, TRIM, "yard_wall")
-        s.put('1x1', x, 1, 5, 0, GOLD, "yard_wall")
-    # 산울타리 (초록 2칸 x 3단) + 꽃밭 (길 양옆)
-    for hx in (44, 64):
-        hedge = {(x, y) for x in (hx, hx + 1) for y in range(4, 20)}
+    """좁은 마당: 정면 양옆 산울타리 + 꽃, 옆·뒤 풀밭 (블록 수 맞춤용 풀 1x1)."""
+    for x0 in (2, 104):
         for L in range(3):
-            s.fill(hedge, L, LEAF, [('2x6', 0), ('2x4', 0), ('2x3', 0), ('2x2', 0), ('1x2', 90), ('1x1', 0)], tag="yard_garden")
+            s.fill({(x, y) for x in range(x0, x0 + 4) for y in range(2, 24)}, L, LEAF,
+                   [('2x6', 0), ('2x4', 0), ('2x3', 0), ('2x2', 0), ('1x2', 0), ('1x1', 0)], tag="yard_garden")
     rf = random.Random(4)
-    flowers = [(x, y) for x in (46, 47, 48, 61, 62, 63) for y in range(4, 20)]
-    for x0 in (NX0 - 4, NX1 + 2):  # 본당 옆 화단
-        flowers += [(x, y) for x in (x0, x0 + 1) for y in range(NY0 + 2, NY1 - 1)]
-    for (x, y) in flowers:
-        c = rf.choices([LEAF, GOLD, TRIM, ROOF], [5, 3, 1, 1])[0]
-        if rf.random() < 0.8:
-            s.put('1x1', x, y, 0, 0, c, "yard_garden")
-    # 본당 옆 둥근 덤불 (초록 2x2 두 단 + 노랑 꽃) — 창 사이마다
-    for x0 in (NX0 - 7, NX1 + 5):
-        for wy in N_WIN_Y:
-            y = wy + 9
-            if y + 2 > NY1:
-                continue
-            s.fill({(x, yy) for x in (x0, x0 + 1, x0 + 2) for yy in (y, y + 1, y + 2)}, 0, LEAF,
-                   [('2x3', 0), ('1x3', 0), ('2x2', 0), ('1x1', 0)], mix=False, tag="yard_garden")
-            s.put('2x2', x0, y, 1, 0, LEAF, "yard_garden"); s.put('1x1', x0 + 1, y + 1, 2, 0, GOLD, "yard_garden")
-
-
-def grass_cells():
-    """풀 1x1 로 총 블록 수를 맞출 자리 (마당 빈 땅)."""
-    out = []
-    for x in range(4, FW - 3):
-        for y in range(3, FD - 1):
-            inb = (NX0 - 8 <= x <= NX1 + 8 and NY0 - 1 <= y <= NY1 + 1) or (TX0 - 1 <= x <= TX1 + 1 and y >= TY0 - 1) \
-                  or (AX0 - 2 <= x <= AX1 + 2 and y >= AY0) or (42 <= x <= 67 and y <= 21)
-            if not inb:
-                out.append((x, y))
-    return out
+    for x in range(FW):
+        for y in range(FD):
+            if outside(x, y) and (x, y, 0) not in s.g.occ and (y < 26 and (34 <= x <= 40 or 69 <= x <= 75)) and rf.random() < 0.5:
+                s.put('1x1', x, y, 0, 0, rf.choice([LEAF, FLOWER, "yellow", LEAF]), "yard_garden")
 
 
 def build_new_a():
     s = B()
-    build_tower(s)
-    build_walls(s, NX0, NY0, NX1, NY1, N_TOP, [('l', a) for a in N_WIN_Y] + [('r', a) for a in N_WIN_Y], "nave")
-    gable_roof(s, NX0, NX1, NY0, NY1, N_TOP + 1, "fb", "nave")
-    build_walls(s, AX0, AY0, AX1, AY1, A_TOP,
-                [('l', AY0 + 4), ('l', AY0 + 12), ('r', AY0 + 4), ('r', AY0 + 12), ('b', (AX0 + AX1) // 2 - 1)],
-                "apse", open_front=True, win_layers=(5, 10))
-    gable_roof(s, AX0, AX1, AY0, AY1, A_TOP + 1, "b", "apse")
+    build_church(s)
+    s.n_building = len(s.steps)
     build_inside(s)
     build_yard(s)
     r = random.Random(12)
-    free = [c for c in grass_cells() if (c[0], c[1], 0) not in s.g.occ]
+    free = [(x, y) for x in range(FW) for y in range(FD) if outside(x, y) and (x, y, 0) not in s.g.occ]
     r.shuffle(free)
     while len(s.steps) < TARGET and free:
         x, y = free.pop()
         s.put('1x1', x, y, 0, 0, LEAF, "yard_grass")
-    if len(s.steps) > TARGET:
-        raise SystemExit(f"블록 {len(s.steps)} > 목표 {TARGET}: 마당 장식을 줄여야 함")
-    assert not st.unstable_blocks(s.g), "재건 A 가 불안정"
     return s
+
+
+def coverage():
+    cells = set()
+    for (a, b, c, d) in ((TX0, TY0, TX1, TY1), (NX0, NY0, NX1, NY1), (LX0, SY0, NX0, SY1), (NX1, SY0, RX1, SY1),
+                         (CX0, CY0, CX1, CY1), (VX0, VY0, VX1, VY1)):
+        cells |= {(x, y) for x in range(a, c + 1) for y in range(b, d + 1)}
+    return len(cells) / (FW * FD)
 
 
 def heightmap(g):
@@ -394,7 +346,7 @@ def build_old(a: B):
     tag = a.tag
     orig = {b.id: b for b in a.steps}
     rnd = random.Random(1212)
-    noise = lambda *v: aging._h(*v)
+    noise = aging._h
     gone = set()
 
     def rm(bid):
@@ -404,82 +356,63 @@ def build_old(a: B):
     for b in list(g.blocks.values()):
         x, y, L = b.pos
         t = tag[b.id]
-        # 1) 종탑 위 1/3 부러짐: 서쪽이 높고 동쪽이 낮은 들쭉날쭉한 단면
-        if t.startswith(("tower", "spire")) and L > 0:
-            cut = 52 - (x - TX0) * 0.5 + noise(x // 2, y // 2) * 5
-            if L > cut:
+        if t.startswith(("tower", "spire")) and L > 0:      # 1) 첨탑 무너짐, 종탑 동쪽이 더 깊게 부러짐
+            if L > 64 - (x - TX0) * 0.55 + noise(x // 2, y // 2) * 5:
                 rm(b.id); continue
-        # 2) 본당 지붕 가운데가 내려앉음 + 뒤쪽 동편 구멍
-        if t.startswith("nave_roof") or t.startswith("nave_gable"):
-            e1 = ((x - 55) / 34) ** 2 + ((y - 84) / (15 + 4 * noise(x // 3))) ** 2
-            e2 = ((x - 70) / 9) ** 2 + ((y - 113) / 7) ** 2
-            if e1 < 1 or e2 < 1 or (t.endswith("gable") and y > 100 and L > 40 + 6 * noise(x // 2)):
+        if t.startswith(("nave_roof", "nave_gable")):       # 2) 본당 지붕 가운데 붕괴
+            e1 = ((x - 55) / 34) ** 2 + ((y - 76) / (16 + 4 * noise(x // 3))) ** 2
+            e2 = ((x - 66) / 8) ** 2 + ((y - 110) / 6) ** 2
+            if e1 < 1 or e2 < 1:
                 rm(b.id); continue
-        # 3) 동쪽 옆벽 무너진 홈
-        if t.startswith("nave") and x >= NX1 - 1 and 72 <= y <= 98:
-            if L > 7 + abs(y - 85) * 0.9 + noise(y, L) * 2:
+        if t.startswith("aisle_r") and 56 <= y <= 100:       # 3) 동쪽 측랑 지붕·벽 무너짐
+            if L > 3 + abs(y - 78) * 0.45 + noise(x, y // 3) * 2:
                 rm(b.id); continue
-        # 4) 성단 북동 모서리
-        if t.startswith("apse"):
-            d = abs(x - AX1) + abs(y - AY1)
-            if L > 6 + d * 0.55 + noise(x // 2, y // 2) * 3:
+        if t.startswith("chancel"):                          # 4) 성단 북동 모서리
+            if L > 4 + (abs(x - CX1) + abs(y - CY1)) * 0.5 + noise(x // 2, y // 2) * 3:
                 rm(b.id); continue
-        # 5) 마당: 산울타리·꽃·의자·포장길 일부가 흩어짐, 돌담 갓돌 빠짐
+        if t == "vestry_chimney" and L > 8:                  # 5) 굴뚝 쓰러짐 + 제의실 지붕 구멍
+            rm(b.id); continue
+        if t.startswith("vestry_roof") and noise(x // 3, y // 3) < 0.45:
+            rm(b.id); continue
         if t in ("yard_garden", "pews") and rnd.random() < 0.55:
             rm(b.id); continue
-        if t == "yard_path" and rnd.random() < 0.25:
-            rm(b.id); continue
-        if t == "yard_wall" and L >= 1 and rnd.random() < 0.35:
-            rm(b.id); continue
-    # 6) 흩어진 빠진 자리 (위층일수록 많이)
     top = max(b.layer for b in g.blocks.values())
     for b in sorted(g.blocks.values(), key=lambda b: -b.layer):
         if b.layer > 2 and not tag[b.id].startswith("yard") and rnd.random() < 0.02 * (0.5 + b.layer / top):
             rm(b.id)
-    # 매달린 블록 정리 (아래 받침 기준)
-    while True:
+    while True:                                           # 매달린 블록 정리 (아래 받침 기준)
         bad = set(st.unstable_blocks(g))
         if not bad:
             break
         for i in bad:
             rm(i)
-    # 7) 떨어뜨리기: 원래 자리 근처로 (높은 데서 떨어진 블록은 더 멀리). 종탑은 동쪽으로 쓰러진다.
     h = heightmap(g)
-    order = sorted(gone, key=lambda i: orig[i].layer)
     failed = []
-    for i in order:
+    for i in sorted(gone, key=lambda i: orig[i].layer):
         b = orig[i]
         cx = sum(c[0] for c in b.cells()) / len(b.cells())
         cy = sum(c[1] for c in b.cells()) / len(b.cells())
         L = b.layer
         t = tag[i]
-        if t == "yard_grass":   # 풀은 아무 데나 다시 자란 잡초
-            sx, sy, spread, maxL = rnd.uniform(4, FW - 5), rnd.uniform(3, FD - 2), 0, 1
-        elif t.startswith(("tower", "spire")):
-            sx, sy, spread, maxL = cx + 6 + L * 0.35, cy - 4, 3 + L * 0.12, 9
+        if t.startswith(("tower", "spire")):          # 종탑은 동쪽 앞마당으로 쏟아짐
+            sx, sy, spread, maxL = cx + 12 + L * 0.15, cy + 4, 3 + L * 0.1, 8
         elif t.startswith("yard"):
             sx, sy, spread, maxL = cx, cy, 4, 2
         else:
-            sx, sy, spread, maxL = cx, cy, 2.5 + L * 0.15, 7
-        done = False
-        for tries in range(400):
+            sx, sy, spread, maxL = cx, cy, 2.5 + L * 0.12, 7
+        for tries in range(600):
             k = 1 + tries / 80
-            x = int(round(rnd.gauss(sx, spread * k)))
-            y = int(round(rnd.gauss(sy, spread * k)))
-            if drop_block(g, h, b, x, y, rnd.choice((0, 90, 180, 270)), maxL + int(tries / 100)):
-                done = True
+            if drop_block(g, h, b, int(round(rnd.gauss(sx, spread * k))), int(round(rnd.gauss(sy, spread * k))),
+                          rnd.choice((0, 90, 180, 270)), maxL + tries // 100):
                 break
-        if not done:
+        else:
             failed.append(b)
     if failed:
-        fb = aging.place_fallen(g, failed, (NX0 - 8, TY0, NX1 + 8, AY1), (FW, FD), rnd, max_layer=6)
-        if fb:
-            raise SystemExit(f"떨어진 블록 {len(fb)}개를 놓을 자리가 없다")
+        raise SystemExit(f"떨어진 블록 {len(failed)}개를 놓을 자리가 없다")
     assert not st.unstable_blocks(g), "폐허가 불안정"
     key = lambda bl: f"{bl.type}:{bl.color}"
     assert Counter(map(key, g.blocks.values())) == Counter(map(key, a.steps)), "폐허와 재건 A 구성이 다르다"
-    p = aging.AgingParams(seed=12, dirty=0.40, cracked=0.13)
-    aging.assign_conditions(g, p)
+    aging.assign_conditions(g, aging.AgingParams(seed=12, dirty=0.40, cracked=0.13))
     out = Grid()
     for n, blk in enumerate(sorted(g.blocks.values(), key=lambda b: (b.layer, b.pos[0], b.pos[1]))):
         out.place(Block(n, blk.type, blk.color, blk.pos, blk.rot, blk.condition, blk.glued))
@@ -491,12 +424,16 @@ def build_old(a: B):
 
 def _edge(b):
     x, y = b.pos[0], b.pos[1]
-    return -min(abs(x - 0), abs(x - FW), abs(y - 0), abs(y - FD))
+    return -min(x, FW - x, y, FD - y)
 
 
 def main():
     preview = "--preview" in sys.argv
     a = build_new_a()
+    print(f"건물 블록 {a.n_building}, 전체 {len(a.steps)}, 바닥 덮음 {coverage():.0%}")
+    if len(a.steps) != TARGET:
+        raise SystemExit(f"블록 {len(a.steps)} ≠ 목표 {TARGET}")
+    assert not st.unstable_blocks(a.g), "재건 A 가 불안정"
     steps_sorted = sorted(a.steps, key=lambda b: (b.layer, -_edge(b), b.pos[0], b.pos[1]))
     steps = [Block(i, b.type, b.color, b.pos, b.rot) for i, b in enumerate(steps_sorted)]
     ok, bad = st.build_order_stable(steps)
@@ -504,21 +441,19 @@ def main():
     old, n_fallen = build_old(a)
     demand = Counter(f"{b.type}:{b.color}" for b in steps)
     supply = Counter(f"{b.type}:{b.color}" for b in old.blocks.values())
-    assert supply == demand
     out = Path("/tmp/plot12_preview") if preview else ROOT / "export" / "plots" / "plot_12"
     save_json(out / "old.json", {"plot": PLOT, "blocks": old.to_list()})
     save_json(out / "new_A.json", {
         "plot": PLOT, "variant": "A", "footprint": [FW, FD], "brick_count": len(steps),
         "demand": dict(sorted(demand.items())),
         "steps": [{"i": b.id, "type": b.type, "color": b.color, "pos": list(b.pos), "rot": b.rot} for b in steps]})
-    by_tag = Counter(a.tag[b.id].split("_")[0] if not a.tag[b.id].startswith("yard") else "yard" for b in a.steps)
-    by_col = Counter(b.color for b in steps)
-    print(f"new_A {len(steps)}  old {len(old.blocks)}  떨어진/옮겨진 블록 {n_fallen}")
-    print("부분별:", dict(by_tag))
-    print("색:", {c: f"{n} ({n / len(steps):.0%})" for c, n in by_col.most_common()})
-    print("최고 단:", max(b.layer for b in steps), "→", round((max(b.layer for b in steps) + 1) * 0.228, 1), "m")
+    print(f"new_A {len(steps)}  old {len(old.blocks)}  떨어진 블록 {n_fallen}")
+    print("부분별:", dict(Counter(a.tag[b.id].split("_")[0] for b in a.steps)))
+    print("색:", {c: f"{n} ({n / len(steps):.0%})" for c, n in Counter(b.color for b in steps).most_common()})
+    mx = max(b.layer for b in steps)
+    print("최고 단:", mx, "→", round((mx + 1) * 0.228, 1), "m")
     if not preview:
-        pj = ROOT / "export" / "plots" / "plot_12" / "plot.json"
+        pj = out / "plot.json"
         meta = json.loads(pj.read_text(encoding="utf-8"))
         meta.update({"supply": dict(sorted(supply.items())), "variants": ["A"], "self_sufficient_A": True})
         save_json(pj, meta)

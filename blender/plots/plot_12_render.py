@@ -91,8 +91,8 @@ coll.objects.link(sun)
 
 cx, cy = FW / 2 * GX, FD / 2 * GX
 CAMS = {
-    "q34": ((cx + 24.0, -14.0, 12.0), (cx, cy - 2.0, 4.5), 30),
-    "front": ((cx, -26.0, 6.5), (cx, cy - 6.0, 6.0), 35),
+    "q34": ((cx + 27.0, -17.0, 12.0), (cx, cy - 3.0, 6.5), 28),
+    "front": ((cx, -30.0, 6.0), (cx, cy - 6.0, 8.5), 30),
     "aerial": ((cx + 26.0, -10.0, 30.0), (cx, cy, 0.0), 30),
 }
 loc, tgt, lens = CAMS[CAM]
