@@ -105,10 +105,10 @@ sun.rotation_euler = (math.radians(52), 0, math.radians(-35))
 coll.objects.link(sun)
 
 cx, cy = W / 2, D / 2
-tgt = Vector((cx, cy + 0.3, 1.4))
+tgt = Vector((cx, cy + 0.3, 3.0))
 cams = {
-    "front": (Vector((cx + 9.0, cy - 12.5, 6.0)), 34),
-    "back": (Vector((cx - 10.0, cy + 11.5, 6.5)), 34),
+    "front": (Vector((cx + 13.0, cy - 17.0, 7.5)), 34),
+    "back": (Vector((cx - 14.0, cy + 15.5, 8.0)), 34),
     "top": (Vector((cx + 0.01, cy - 0.01, 22.0)), 40),
 }
 pos, lens = cams.get("top" if cut is not None else VIEW, cams["front"])
