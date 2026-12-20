@@ -1,48 +1,8 @@
 {
  "plot": 7,
- "supply": {
-  "1x1:brown": 14,
-  "1x1:gray": 58,
-  "1x1:green": 42,
-  "1x1:red": 51,
-  "1x1:white": 133,
-  "1x1:yellow": 66,
-  "1x2:brown": 450,
-  "1x2:gray": 358,
-  "1x2:green": 65,
-  "1x2:white": 577,
-  "1x3:gray": 200,
-  "1x3:white": 154,
-  "1x4:brown": 39,
-  "1x4:gray": 159,
-  "1x4:white": 98,
-  "1x4:yellow": 62,
-  "1x6:brown": 177,
-  "1x6:gray": 137,
-  "1x6:white": 45,
-  "2x2:brown": 78,
-  "2x2:gray": 72,
-  "2x2:green": 321,
-  "2x3:gray": 76,
-  "2x3:white": 73,
-  "2x4:brown": 77,
-  "2x4:gray": 252,
-  "2x4:red": 1,
-  "2x4:white": 43,
-  "2x6:brown": 6,
-  "2x6:gray": 30,
-  "2x6:red": 10,
-  "2x6:white": 22,
-  "arch6:brown": 6,
-  "column:brown": 50,
-  "column:gray": 12,
-  "slope12:red": 836,
-  "slope:red": 990
- },
- "variants": [
-  "A"
- ],
- "self_sufficient_A": true,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
  "ring": 2,
  "name": "여관",
  "target_blocks": 5840,
@@ -51,27 +11,27 @@
   76
  ],
  "grid_origin": [
-  34.78,
-  11.36
+  23.78,
+  2.71
  ],
  "grid_origin_unit": "m",
  "center_m": [
-  42,
-  3
+  31.0,
+  -5.65
  ],
  "facing": 270,
  "base_z_m": 0.0,
  "sign_m": [
-  33.78,
-  3.0
+  22.78,
+  -5.65
  ],
- "walk_from_workshop_m": 37.0,
+ "walk_from_workshop_m": 22.8,
  "unlock_tool": "conveyor",
  "opens_path_to": [],
  "cam_before_after": {
   "pos": [
-   20.44,
-   -8.86,
+   9.44,
+   -17.51,
    7.54
   ],
   "rot": [
@@ -80,8 +40,8 @@
    -61.19
   ],
   "target": [
-   42,
-   3,
+   31.0,
+   -5.65,
    2.0
   ],
   "fov": 50
