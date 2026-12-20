@@ -9,12 +9,13 @@ bpy 없이 import 된다. 부지 스레드는 new_A.json 을 만들 때 이 표�
 """
 
 SCHEMES = {
-    # 2026-12-20 사용자 OK 견본표 (/mnt/project-files/town/personal_colors_v2.png):
+    # 2026-12-20 견본표 v3 (design/personal_colors.png): v2 + 목공소 캐러멜, 다리 갈색, 학교 테라코타 지붕,
+    # 흰색은 크림으로 통합, 청록·자두·겨자 채도 13% 낮춤.
     # 따뜻한 색 건물 = 테라코타·나무 지붕, 차가운 색 건물 = 슬레이트 지붕.
     1:  dict(accent="barn_red", sub="cream", note="헛간 빨강 + 크림, 짙은 나무 지붕",
              roof={}, wall={"red": "barn_red", "white": "cream", "gray": "brown"}),
-    2:  dict(accent="amber", sub="brown", note="호박색 + 짙은 갈색, 테라코타 지붕",
-             roof={}, wall={"brown": "amber", "yellow": "brown", "white": "brown"}),
+    2:  dict(accent="caramel", sub="brown", note="캐러멜 + 짙은 갈색, 테라코타 지붕",
+             roof={}, wall={"brown": "caramel", "yellow": "brown", "white": "brown"}),
     3:  dict(accent="apricot", sub="cream", note="살구색 + 크림, 테라코타 지붕",
              roof={}, wall={"white": "apricot", "gray": "cream"}),
     4:  dict(accent="teal", sub="cream", note="청록 + 크림, 슬레이트 지붕",
@@ -22,14 +23,14 @@ SCHEMES = {
              wall={"brown": "cream", "white": "teal", "green": "teal", "yellow": "cream"}),
     5:  dict(accent="moss", sub="gray", note="이끼 초록 + 돌 회색, 짙은 나무 지붕",
              roof={"red": "brown"}, wall={"brown": "moss", "white": "gray", "yellow": "gray"}),
-    6:  dict(accent="oxblood", sub="white", note="검붉은색 + 흰색, 짙은 나무 지붕",
-             roof={"red": "brown"}, wall={"brown": "oxblood"}),
+    6:  dict(accent="brown", sub="cream", note="짙은 나무 갈색 판자 + 크림 트림, 짙은 나무 지붕 (빨강은 마구간 하나만)",
+             roof={"red": "brown"}, wall={}),
     7:  dict(accent="plum", sub="cream", note="자두색 + 크림 목골조, 슬레이트 지붕",
              roof={"red": "blue"}, wall={"white": "plum", "gray": "cream", "green:1x2": "cream", "yellow": "cream"}),
     8:  dict(accent="lake", sub="white", note="물빛 청회 + 흰색, 슬레이트 지붕",
              roof={"red": "blue", "brown": "blue"}, wall={"brown": "lake", "yellow": "white"}),
-    9:  dict(accent="mustard", sub="white", note="겨자색 + 흰색, 슬레이트 지붕",
-             roof={"red": "blue"}, wall={"yellow": "mustard"}),
+    9:  dict(accent="mustard", sub="cream", note="겨자색 + 크림, 테라코타 지붕 (따뜻한 색)",
+             roof={}, wall={"yellow": "mustard"}),
     10: dict(accent="bottle", sub="glass", note="병색 초록 틀 + 세이지 유리",
              roof={"white": "bottle", "red": "bottle"}, wall={"green:column": "bottle", "white": "cream", "yellow": "bottle"}),
     11: dict(accent="rose", sub="white", note="장밋빛 + 흰 회반죽, 짙은 나무 갓",
@@ -43,4 +44,5 @@ def recolor(plot: int, block_type: str, color: str) -> str:
     if not s:
         return color
     m = s["roof"] if block_type.startswith("slope") else s["wall"]
-    return m.get(f"{color}:{block_type}", m.get(color, color))
+    out = m.get(f"{color}:{block_type}", m.get(color, color))
+    return "cream" if out == "white" else out   # 흰색·크림 통합 (v3)
