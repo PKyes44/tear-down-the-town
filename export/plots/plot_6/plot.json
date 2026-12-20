@@ -4,35 +4,35 @@
  "variants": [],
  "self_sufficient_A": null,
  "ring": 2,
- "name": "지붕 덮인 다리",
+ "name": "돌다리",
  "target_blocks": 4868,
  "footprint": [
   34,
   74
  ],
  "grid_origin": [
-  12.77,
-  11.97
+  3.02,
+  7.02
  ],
  "grid_origin_unit": "m",
  "center_m": [
-  16,
-  19
+  6.25,
+  14.05
  ],
  "facing": 180,
- "base_z_m": 0.036,
+ "base_z_m": 0.0,
  "sign_m": [
-  16.0,
-  10.97
+  6.25,
+  6.02
  ],
- "walk_from_workshop_m": 28.0,
+ "walk_from_workshop_m": 13.5,
  "unlock_tool": "scaffold",
  "opens_path_to": [],
  "cam_before_after": {
   "pos": [
-   26.32,
-   0.24,
-   6.6
+   16.57,
+   -4.71,
+   6.57
   ],
   "rot": [
    77.96,
@@ -40,9 +40,9 @@
    28.81
   ],
   "target": [
-   16,
-   19,
-   2.04
+   6.25,
+   14.05,
+   2.0
   ],
   "fov": 50
  }

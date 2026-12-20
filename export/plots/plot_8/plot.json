@@ -11,27 +11,27 @@
   44
  ],
  "grid_origin": [
-  -24.6,
-  -0.18
+  -17.0,
+  1.02
  ],
  "grid_origin_unit": "m",
  "center_m": [
-  -17,
-  4
+  -9.4,
+  5.2
  ],
  "facing": 180,
  "base_z_m": 0.0,
  "sign_m": [
-  -17.0,
-  -1.18
+  -9.4,
+  0.02
  ],
- "walk_from_workshop_m": 20.2,
+ "walk_from_workshop_m": 11.2,
  "unlock_tool": null,
  "opens_path_to": [],
  "cam_before_after": {
   "pos": [
-   -6.02,
-   -15.96,
+   1.58,
+   -14.76,
    6.99
   ],
   "rot": [
@@ -40,8 +40,8 @@
    28.81
   ],
   "target": [
-   -17,
-   4,
+   -9.4,
+   5.2,
    2.0
   ],
   "fov": 50
