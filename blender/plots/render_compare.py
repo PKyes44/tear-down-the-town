@@ -110,8 +110,8 @@ sun.rotation_euler = (math.radians(52), 0, math.radians(-35))
 coll.objects.link(sun)
 
 ctr = Vector((W / 2, D / 2, 0))
-TGT = {"front3q": (ctr + Vector((0, 0.3, 2.4)), Vector((-8.5, -13.5, 6.2)), 30),
-       "front": (ctr + Vector((0, 0, 2.6)), Vector((0, -18, 2.6)), 32),
+TGT = {"front3q": (ctr + Vector((0, 0.3, 3.4)), Vector((-11.5, -17.5, 5.5)), 30),
+       "front": (ctr + Vector((0, 0, 4.2)), Vector((0, -22, 0.6)), 30),
        "side": (ctr + Vector((0, 0, 2.6)), Vector((17, 0, 3.0)), 32),
        "top": (ctr + Vector((0, 0, 0)), Vector((-9, -12, 17)), 28)}
 tgt, off, lens = TGT[CAM]
