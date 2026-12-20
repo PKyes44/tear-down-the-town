@@ -2,6 +2,7 @@
 
   python -I blender/plots/plot_11.py --count            블록 수·부위·안정 확인
   python -I blender/plots/plot_11.py --preview <dir>    시안 JSON (old.json, new_A.json)
+  python -I blender/plots/plot_11.py --export           export/plots/plot_11/{old,new_A,parts}.json + plot.json(supply, 카메라)
 
 순수 Python (bpy 불필요). 시드 고정이라 다시 돌리면 같은 결과.
 로컬 격자 60x60칸 = 11.4 m. 정면 = -y (y=0 쪽 = 길, 월드 동쪽, facing 90). +x = 북쪽.
@@ -66,8 +67,8 @@ SLOPE = 0.58               # 단마다 바깥으로 0.58칸 (약 64도)
 
 # 방앗간 집 (정면 왼쪽): x 1..27, y 3..24, 벽 20단 (3층), 용마루 x 방향
 H0 = (1, 3, 27, 22, 20)
-# 곡식 창고 (뒤): x 1..58, y 36..57, 벽 11단 (2층, 다락), 용마루 x 방향
-G0 = (1, 36, 58, 22, 11)
+# 곡식 창고 (뒤): x 1..58, y 36..57, 벽 10단 (2층, 다락), 용마루 x 방향
+G0 = (1, 36, 58, 22, 10)
 
 WALL1 = [('1x6', 0), ('1x6', 90), ('1x4', 0), ('1x4', 90), ('1x3', 0), ('1x3', 90), ('1x2', 0), ('1x2', 90), ('1x1', 0)]
 STONE = [('2x6', 0), ('2x6', 90), ('2x3', 0), ('2x3', 90), ('2x4', 0), ('2x4', 90), ('2x2', 0), ('1x4', 0), ('1x4', 90),
@@ -354,7 +355,7 @@ def yard(s):
             if s.ok('1x1', x, 2, 1, 0):
                 s.put('1x1', x, 2, 1, 0, TILE if x % 2 else SACK, 'yard')
     # 오른쪽 마당 (x 53..58, y 4..27): 자루, 꽃밭
-    for (x, y, L, c) in [(53, 6, 0, PLASTER), (55, 6, 0, SACK), (53, 9, 0, SACK), (54, 7, 1, PLASTER), (56, 13, 0, PLASTER)]:
+    for (x, y, L, c) in [(53, 6, 0, PLASTER), (55, 6, 0, SACK), (54, 7, 1, PLASTER)]:
         if s.ok('2x3', x, y, L, 0):
             s.put('2x3', x, y, L, 0, c, 'yard')
     for y in range(18, 27, 3):
@@ -365,11 +366,11 @@ def yard(s):
 
 
 HOUSE_WINS = [('f', 3, 3), ('f', 15, 3), ('f', 21, 3), ('f', 3, 11), ('f', 9, 11), ('f', 15, 11), ('f', 21, 11),
-              ('f', 3, 18), ('f', 9, 18), ('f', 15, 18), ('f', 21, 18),
+              ('f', 3, 16), ('f', 9, 16), ('f', 15, 16), ('f', 21, 16),
               ('l', 4, 4), ('l', 12, 4), ('l', 4, 12), ('l', 12, 12), ('l', 18, 12), ('l', 9, 18),
               ('b', 5, 6), ('b', 17, 6), ('b', 11, 14)]
-GRANARY_WINS = [('f', 50, 4), ('f', 50, 10), ('b', 5, 4), ('b', 15, 4), ('b', 25, 4), ('b', 35, 4), ('b', 45, 4),
-                ('b', 10, 8), ('b', 20, 8), ('b', 30, 8), ('b', 40, 8), ('f', 6, 4), ('f', 12, 4), ('f', 24, 4),
+GRANARY_WINS = [('f', 50, 4), ('b', 5, 4), ('b', 15, 4), ('b', 25, 4), ('b', 35, 4), ('b', 45, 4),
+                ('b', 10, 6), ('b', 20, 6), ('b', 30, 6), ('b', 40, 6), ('f', 6, 4), ('f', 12, 4), ('f', 24, 4),
                 ('l', 6, 4), ('l', 14, 4)]
 
 
@@ -398,6 +399,8 @@ def build_a(fill_to_target=True):
         grass.sort(); r.shuffle(grass)
         while len(s.steps) < TARGET and grass:
             x, y = grass.pop(); s.put('1x1', x, y, 0, 0, GREEN, 'yard')
+        if len(s.steps) != TARGET:
+            raise SystemExit(f"블록 수 {len(s.steps)} != 목표 {TARGET}")
     return s
 
 
@@ -569,6 +572,84 @@ def write_preview(out_dir):
         "steps": [{"i": b.id, "type": b.type, "color": b.color, "pos": list(b.pos), "rot": b.rot} for b in steps]})
     print(f"old {len(old.blocks)} (떨어진 블록 {n_gone})  new_A {len(steps)}  위험 {len(st.risky_blocks(old))}")
 
+
+PART_NAMES = [
+    ("sails", "날개"), ("cap", "풍차 갓"), ("tower_hi_f", "탑 위 앞"), ("tower_hi_b", "탑 위 뒤"),
+    ("tower_lo_f", "탑 아래 앞"), ("tower_lo_b", "탑 아래 뒤"),
+    ("house_roof_f", "집 지붕 앞"), ("house_roof_b", "집 지붕 뒤"), ("house_f", "집 앞벽"), ("house_b", "집 뒷벽"),
+    ("house_l", "집 왼벽"), ("house_r", "집 오른벽"), ("house_base", "집 바닥 띠"),
+    ("granary_roof_f", "창고 지붕 앞"), ("granary_roof_b", "창고 지붕 뒤"), ("granary_f", "창고 앞벽"),
+    ("granary_b", "창고 뒷벽"), ("granary_l", "창고 왼벽"), ("granary_r", "창고 오른벽"), ("granary_base", "창고 바닥 띠"),
+    ("chimney", "굴뚝"), ("yard", "마당"),
+    ("fallen_house", "집 안 더미"), ("fallen_granary", "창고 안 더미"), ("fallen_tower", "탑 앞 더미"),
+]
+
+
+def part_of(tag, b):
+    """생성 태그 + 위치 → 부위 id (CLAUDE.md 3장 철거 부위)."""
+    cs = b.cells()
+    x = sum(c[0] for c in cs) / len(cs); y = sum(c[1] for c in cs) / len(cs)
+    head = tag.split('_')[0]
+    if head == 'tower':
+        return f"{'tower_hi' if b.layer > 15 else 'tower_lo'}_{'f' if y < CY else 'b'}"
+    if head in ('house', 'granary'):
+        if '_roof' in tag:
+            return tag
+        if tag.endswith('_base'):
+            return f'{head}_base'
+        x0, y0, w, d, _ = H0 if head == 'house' else G0
+        x1, y1 = x0 + w - 1, y0 + d - 1
+        if x <= x0 + 0.5: return f'{head}_l'
+        if x >= x1 - 0.5: return f'{head}_r'
+        return f'{head}_f' if y < (y0 + y1) / 2 else f'{head}_b'
+    if tag == 'fallen':
+        if y >= 33:
+            return 'fallen_granary'
+        return 'fallen_house' if x < 28 else 'fallen_tower'
+    return tag if tag in ('sails', 'cap', 'chimney') else 'yard'
+
+
+def cam_world():
+    """전/후 카메라 (월드 미터): 남동쪽 길 모퉁이(hill_row × windmill 길)에서 부지를 본다.
+    plot.json 기본값(교회 부지 안에 걸림)을 대신한다."""
+    pos = (-19.0, 10.5, 1.302 + 8.0); tgt = (-34.4, 27.7, 1.302 + 6.0)
+    dx, dy, dz = (tgt[i] - pos[i] for i in range(3))
+    rot = (round(math.degrees(math.atan2(math.hypot(dx, dy), -dz)), 2), 0.0,
+           round(math.degrees(math.atan2(dy, dx)) - 90, 2))
+    return {"pos": [round(v, 2) for v in pos], "rot": list(rot), "target": [round(v, 2) for v in tgt], "fov": 50}
+
+
+def export():
+    import json
+    out = ROOT / "export" / "plots" / f"plot_{PLOT}"
+    a = build_a()
+    steps, _ = steps_order(a)
+    old, otag, n_gone = build_old(a)
+    supply = Counter(f"{b.type}:{b.color}" for b in old.blocks.values())
+    demand = Counter(f"{b.type}:{b.color}" for b in steps)
+    assert supply == demand, "자급 실패"
+    assert st.safe_order(old)["ok"], "끝까지 해체하는 순서가 없음"
+    save_json(out / "old.json", {"plot": PLOT, "blocks": old.to_list()})
+    save_json(out / "new_A.json", {
+        "plot": PLOT, "variant": "A", "footprint": [FW, FD], "brick_count": len(steps),
+        "demand": dict(sorted(demand.items())),
+        "steps": [{"i": b.id, "type": b.type, "color": b.color, "pos": list(b.pos), "rot": b.rot} for b in steps]})
+    pj = out / "plot.json"
+    plot = json.loads(pj.read_text(encoding="utf-8"))
+    plot.update({"supply": dict(sorted(supply.items())), "variants": ["A"], "self_sufficient_A": True,
+                 "cam_before_after": cam_world()})
+    pj.write_text(json.dumps(plot, ensure_ascii=False, indent=1), encoding="utf-8")
+    groups = {k: [] for k, _ in PART_NAMES}
+    for blk in old.blocks.values():
+        groups[part_of(otag[blk.id], blk)].append(blk.id)
+    plist = [{"id": k, "name": n, "sp": 1, "blocks": sorted(groups[k])} for k, n in PART_NAMES if groups[k]]
+    save_json(out / "parts.json", {"plot": PLOT, "parts": plist})
+    print("부위: " + ", ".join(f"{q['name']} {len(q['blocks'])}" for q in plist))
+    print(f"old {len(old.blocks)} (떨어진 블록 {n_gone})  new_A {len(steps)}  위험 {len(st.risky_blocks(old))}")
+
+
+if __name__ == "__main__" and "--export" in sys.argv:
+    export()
 
 if __name__ == "__main__" and "--count" in sys.argv:
     s = build_a(fill_to_target="--raw" not in sys.argv)
