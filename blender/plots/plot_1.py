@@ -54,6 +54,8 @@ DE = ROOF0 + 4            # 박공 볼(옆벽) 꼭대기 단
 HAY = (19, 22, 11)        # 2층 건초 문 x 범위와 시작 단 (인방 = U_TOP)
 CHIM = (X1 - 1, 12)       # 굴뚝 2x4 (x, y): 오른 박공 안쪽
 CHIM_TOP = 35
+# 전/후 카메라 (부지 로컬 미터): 정면 왼쪽 3/4, 무너진 왼 앞 모서리가 보이게. main() 이 월드로 바꿔 plot.json 에 쓴다
+CAM_POS, CAM_TGT = (-3.2, -6.8, 3.6), (3.9, 2.6, 3.0)
 CUPOLA = (19, None)       # 용마루 환기탑 x 시작 (4칸), y 는 용마루에서 정함
 
 
@@ -532,6 +534,24 @@ def split_parts(blocks):
     return [{"id": k, "name": names[k], "sp": 1, "blocks": sorted(v)} for k, v in groups.items() if v]
 
 
+def world_cam(plot):
+    """CAM_POS/CAM_TGT (부지 로컬) -> plot.json cam_before_after (월드, render_compare.to_local 의 역변환)."""
+    import math
+    from grid import GRID_X_M as GX
+    th = math.radians(180 - plot["facing"])
+    c, s_ = math.cos(th), math.sin(th)
+    cx, cy = plot["center_m"]
+    z0 = plot.get("base_z_m", 0.0)
+
+    def w(p):
+        lx, ly = p[0] - FW * GX / 2, p[1] - FD * GX / 2
+        return (cx + c * lx - s_ * ly, cy + s_ * lx + c * ly, p[2] + z0)
+    pos, tgt = w(CAM_POS), w(CAM_TGT)
+    dx, dy, dz = (tgt[i] - pos[i] for i in range(3))
+    rot = [round(math.degrees(math.atan2(math.hypot(dx, dy), -dz)), 2), 0.0, round(math.degrees(math.atan2(dy, dx)) - 90, 2)]
+    return {"pos": [round(v, 2) for v in pos], "rot": rot, "target": [round(v, 2) for v in tgt], "fov": 50}
+
+
 def main():
     if "--count" in sys.argv:
         build_new_a(check_only=True)
@@ -549,7 +569,8 @@ def main():
         "steps": [{"i": b.id, "type": b.type, "color": b.color, "pos": list(b.pos), "rot": b.rot} for b in steps]})
     pj = out / "plot.json"
     plot = json.loads(pj.read_text(encoding="utf-8"))
-    plot.update({"supply": dict(sorted(supply.items())), "variants": ["A"], "self_sufficient_A": True})
+    plot.update({"supply": dict(sorted(supply.items())), "variants": ["A"], "self_sufficient_A": True,
+                 "cam_before_after": world_cam(plot)})
     save_json(pj, plot)
     plist = split_parts(old.blocks.values())
     save_json(out / "parts.json", {"plot": PLOT, "parts": plist})
