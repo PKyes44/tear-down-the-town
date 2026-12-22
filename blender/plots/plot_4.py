@@ -233,35 +233,27 @@ def store(target=None):
         s.put('2x2', px, Y0 - 2, 0, 0, ACC); s.put('2x2', px, Y0 - 2, 1, 0, 'green')
         s.put('1x1', px, Y0 - 2, 2, 0, 'red'); s.put('1x1', px + 1, Y0 - 1, 2, 0, 'yellow')
 
-    # --- 뒤뜰: 나무 헛간(장작 창고) + 텃밭 + 돌담 ---
-    sx0, sy0, SD, SH = X0 + 4, Y1 + 2, 8, 8          # 헛간 12x8칸, 벽 8단
-    shed = {(x, y) for (x, y) in rect(sx0, sy0, sx0 + 11, sy0 + SD - 1) if x in (sx0, sx0 + 11) or y in (sy0, sy0 + SD - 1)}
-    for LL in range(0, SH):
-        cells = shed - ({(x, sy0) for x in range(sx0 + 3, sx0 + 9)} if LL < SH - 2 else set())
-        s.fill(cells, LL, WOOD, OPT1, mix=True, need_support=True)
-    LL = SH; k = 0
-    while True:  # 헛간 지붕 (기와 맞배, 앞뒤 처마 1칸)
-        yf, yb = sy0 - 1 + k, sy0 + SD - 1 - k
-        if yb - yf < 2:
-            break
-        for x in range(sx0 - 1, sx0 + 12, 2):
-            s.put('slope', x, yf, LL, 0, ROOF); s.put('slope', x, yb, LL, 180, ROOF)
-        s.fill({(x, y) for x in (sx0, sx0 + 11) for y in range(yf + 2, yb)}, LL, WOOD, OPT1, need_support=True)
-        LL += 1; k += 1
-    s.fill(rect(sx0 - 1, yf, sx0 + 12, yb + 1), LL, RIDGE, [('2x6', 90), ('2x4', 90), ('2x2', 0), ('1x2', 90), ('1x1', 0)])
-    # 장작더미 (헛간 안)
-    for LL in range(0, 2):
-        s.fill(rect(sx0 + 2, sy0 + 2, sx0 + 9, sy0 + SD - 3), LL, WOOD, [('1x4', 0), ('1x3', 0), ('1x2', 0)], need_support=True)
-    # 텃밭 이랑 + 길가 풀: 총 블록 수 맞춤
+    # --- 꽃밭 (2026-12-22 사용자 "화사했으면"): 진초록 화단 틀 + 꽃(잎 섞음). 헛간 대신 ---
+    FLOWERS = ['red', 'pink', 'yellow', 'white', 'butter', 'barn_red', 'pink', 'white']
     r = random.Random(4)
-    garden = [(x, y) for x in range(X0 + 22, X1 - 2) for y in range(Y1 + 5, FD - 4) if (y - Y1) % 3 != 0]
+    beds = []
+    for a in shop:                                     # 내민 진열창 앞 (길 쪽)
+        beds += [(x, 0) for x in range(a - 1, a + 11)]
+    beds += [(x, y) for x in (1, 2) for y in range(Y0, cy - 1)]            # 왼쪽 벽 옆 (굴뚝 앞)
+    beds += [(x, y) for x in (FW - 3, FW - 2) for y in range(Y0, cy - 1)]  # 오른쪽 벽 옆
+    beds += [(x, y) for x in range(X0 + 2, X1 - 1) for y in (Y1 + 2, Y1 + 3)]  # 뒷벽 아래
+    beds = [c for c in beds if not s.occ(c[0], c[1], 0)]
+    bedset = set(beds)
+    s.fill(bedset, 0, ACC, [('1x6', 90), ('1x6', 0), ('1x4', 90), ('1x4', 0), ('1x2', 90), ('1x2', 0), ('1x1', 0)])
+    tops = [c for c in beds if s.occ(c[0], c[1], 0)]
+    r.shuffle(tops)
     if target:
-        for (x, y) in garden:
+        for (x, y) in tops:                            # 꽃 개수로 총 블록 수를 맞춘다
             if len(s.steps) >= target:
                 break
-            s.put('1x1', x, y, 0, 0, 'green')
+            s.put('1x1', x, y, 1, 0, r.choice(FLOWERS) if r.random() < 0.72 else 'green')
         while len(s.steps) > target:
-            gb = [b for b in s.steps if b.type == '1x1' and b.color == 'green' and b.layer == 0]
+            gb = [b for b in s.steps if b.type == '1x1' and b.layer == 1 and (b.pos[0], b.pos[1]) in bedset]
             if not gb:
                 raise SystemExit(f'target too small: {len(s.steps)}')
             v = gb[-1]; s.g.remove(v.id); s.steps.remove(v)
@@ -360,8 +352,8 @@ def build_old(new_steps):
         dist = min(abs(c[0] - X1) + abs(c[1] - Y0) for c in b.cells())
         return dist < 56 and b.pos[0] <= X1 + 1 and b.layer >= 5 + dist * 0.55 + rnd.uniform(-1, 1)
     remove_where(g, corner_cut)
-    # 4) 뒤 헛간 지붕이 내려앉음
-    remove_where(g, lambda b: b.pos[1] > Y1 and b.layer >= 8 and rnd.random() < 0.8)
+    # 4) 화단의 꽃·잎은 반쯤 쓰러져 흩어짐
+    remove_where(g, lambda b: b.layer == 1 and b.type == '1x1' and (b.pos[0] < X0 or b.pos[0] > X1 or b.pos[1] < 1 or b.pos[1] > Y1) and rnd.random() < 0.6)
     # 5) aging: 지붕 구멍 + 흩어진 빈 자리 (모서리 붕괴는 위에서 했음)
     p = aging.AgingParams(seed=AGING_SEED, fallen_ratio=1.0)
     p.collapse_corners = 0

@@ -29,6 +29,11 @@ PLOT, KIND, OUT = int(argv[0]), argv[1], argv[2]
 CAM = argv[3] if len(argv) > 3 else "front3q"
 SAMPLES = int(argv[4]) if len(argv) > 4 else 24
 RUIN = KIND == "old"
+import os  # noqa: E402
+# 색 시안용 (데이터는 그대로): TDT_RECOLOR="cream=white,bottle=green"  /  TDT_BRIGHT=1 = 맑은 오후 조명
+RECOLOR = dict(kv.split("=") for kv in os.environ.get("TDT_RECOLOR", "").split(",") if "=" in kv)
+BRIGHT = os.environ.get("TDT_BRIGHT") == "1"
+SAT = float(os.environ.get("TDT_SAT", "1"))  # 팔레트 채도 올리기 시안 (1 = 그대로)
 rnd = random.Random(7)
 d = ROOT / "export" / "plots" / f"plot_{PLOT}"
 plot = json.loads((d / "plot.json").read_text(encoding="utf-8"))
@@ -75,7 +80,7 @@ for b in blocks:
         lc = view_plot.aged_rgba(b.color, b.condition, moss, 0.0)
         col = lin(desat([a ** (1 / 2.2) for a in lc[:3]], 0.3))
     else:
-        col = lin(srgb(b.color))
+        col = lin(desat(srgb(RECOLOR.get(b.color, b.color)), 1 - SAT))
     bb.add_kind(b.type, M4((cx, cy, cz - 0.001), (0, 0, math.radians(b.rot))), col, rnd.random())
 bb.build("bricks", brick_material("brick", ruin=1.0 if RUIN else 0.0), coll)
 
@@ -100,10 +105,10 @@ sc = bpy.context.scene
 w = bpy.data.worlds.new("w"); w.use_nodes = True
 bg = w.node_tree.nodes["Background"]
 bg.inputs["Color"].default_value = lin((0.62, 0.68, 0.74) if RUIN else (0.62, 0.76, 0.90)) + (1,)
-bg.inputs["Strength"].default_value = 1.2
+bg.inputs["Strength"].default_value = 1.45 if BRIGHT and not RUIN else 1.2
 sc.world = w
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 2.6 if RUIN else 3.4
+sun.data.energy = 2.6 if RUIN else (4.6 if BRIGHT else 3.4)
 sun.data.color = (1.0, 0.86, 0.70)
 sun.data.angle = math.radians(6)
 sun.rotation_euler = (math.radians(52), 0, math.radians(-35))
@@ -127,7 +132,7 @@ sc.cycles.samples = SAMPLES
 sc.cycles.use_denoising = True
 sc.render.resolution_x, sc.render.resolution_y = 768, 576
 sc.view_settings.view_transform = "AgX"
-sc.view_settings.look = "AgX - Base Contrast"
+sc.view_settings.look = "AgX - Medium High Contrast" if BRIGHT and not RUIN else "AgX - Base Contrast"
 sc.render.filepath = OUT
 print("objects:", [o.name for o in bpy.data.objects], "blocks:", len(blocks))
 bpy.ops.render.render(write_still=True)
