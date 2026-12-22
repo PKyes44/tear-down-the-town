@@ -1,0 +1,49 @@
+{
+ "plot": 9,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
+ "ring": 3,
+ "name": "학교",
+ "target_blocks": 7784,
+ "footprint": [
+  100,
+  88
+ ],
+ "grid_origin": [
+  -3.0,
+  24.04
+ ],
+ "grid_origin_unit": "m",
+ "center_m": [
+  6.5,
+  32.4
+ ],
+ "facing": 180,
+ "base_z_m": 2.247,
+ "sign_m": [
+  6.5,
+  23.04
+ ],
+ "walk_from_workshop_m": 29.8,
+ "unlock_tool": "workbench",
+ "opens_path_to": [],
+ "cam_before_after": {
+  "pos": [
+   19.67,
+   8.45,
+   10.63
+  ],
+  "rot": [
+   76.86,
+   0.0,
+   28.81
+  ],
+  "target": [
+   6.5,
+   32.4,
+   4.25
+  ],
+  "fov": 50
+ }
+}

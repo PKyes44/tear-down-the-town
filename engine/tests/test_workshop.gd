@@ -1,6 +1,6 @@
 extends SceneTree
 ## 4c 작업장 검증 (헤드리스):  godot --headless --path engine --script res://tests/test_workshop.gd
-## 직접 운반(입고함 근처에서만 넣기), 상태별 분류, 세척·접착 길게 누르기 1회 1개 + 스킬, 선반 수량, 초기화 위치 제한
+## 직접 운반(입고함 근처에서만 넣기), 상태별 분류, 물통 담가두기 + 문지르기/긁기, 압착기 나사 조이기 + 굳히기, 스킬, 선반 수량, 초기화 위치 제한
 
 var fails := 0
 
@@ -63,40 +63,70 @@ func _run() -> void:
 	check(n == 4 and d.carried.is_empty() and ws.wash_queue.size() == 2 and ws.glue_queue.size() == 1 and ws.stock_total() == 1,
 		"입고함에 4개: 멀쩡 → 선반 %d, 세척 대기 %d, 접착 대기 %d" % [ws.stock_total(), ws.wash_queue.size(), ws.glue_queue.size()])
 
-	# 4. 세척: 1회 1개, 0.5 초 길게 누르기
-	check(ws.wash_batch() == 1 and ws.glue_batch() == 1 and is_equal_approx(ws.hold_time("wash"), 0.5) and is_equal_approx(ws.hold_time("glue"), 1.0),
-		"기본: 세척 1개/0.5 s, 접착 1개/1.0 s")
+	# 4. 세척 = 물통에 담가두기 (기본 8개, 20초) → 다 불면 문지르기/긁기 손동작으로 꺼냄
+	check(ws.wash_batch() == 8 and ws.glue_batch() == 4 and is_equal_approx(ws.hold_time("wash"), 20.0) and is_equal_approx(ws.hold_time("glue"), 30.0),
+		"기본: 물통 8개·20초, 압착기 4개·30초")
+	check(ws.click_station("wash") == "load" and ws.tub.size() == 2 and ws.wash_queue.is_empty() and is_equal_approx(ws.tub_t, 20.0),
+		"물통 누르기: 세척 대기 2개를 담금 (20초)")
+	check(ws.click_station("wash") == "wait" and not ws.tub_ready(), "불리는 중에 누르기: 기다림")
+	ws.tub_t = 0.05
+	for i in 6:
+		await process_frame
+	check(ws.tub_ready(), "시간이 지나면 다 불음 (해체하러 가 있어도 흐름)")
+	check(ws.click_station("wash") == "gesture" and ws.gesture in ["scrub", "scrape"], "다 불은 물통 누르기: 손동작 시작 (%s)" % ws.gesture)
 	ws._test_hold = "wash"
-	var t := 0
-	while ws.wash_queue.size() > 1 and t < 200:
-		await process_frame
-		t += 1
-	var t1 := t
-	while not ws.wash_queue.is_empty() and t < 400:
-		await process_frame
-		t += 1
+	await process_frame
+	check(p.look_locked, "손동작 중 시점 고정")
+	var gk: String = ws.gesture
+	if gk == "scrub":
+		for i in 24:
+			ws.feed_motion(Vector2(110.0 if i % 2 == 0 else -110.0, 0))
+	else:
+		for i in 3:
+			ws.feed_motion(Vector2(0, 150))
+			ws.feed_motion(Vector2(0, 150))
+			ws.feed_motion(Vector2(0, -30))
 	ws._test_hold = ""
-	check(ws.wash_queue.is_empty() and ws.stock_total() == 3 and t1 > 0,
-		"세척 길게 누르기: 1번에 1개씩, 2개 다 씻음 → 선반 %d (%d 프레임)" % [ws.stock_total(), t])
+	await process_frame
+	check(ws.gesture == "" and ws.tub.is_empty() and ws.stock_total() == 3 and not p.look_locked,
+		"%s 끝: 물통 2개 → 선반 %d, 시점 다시 풀림" % [gk, ws.stock_total()])
+	ws._start_gesture("scrub")
+	for i in 10:
+		ws.feed_motion(Vector2(400.0, 0))  # 한 방향으로만 밀면 문지르기가 아님
+	check(ws.hold < 0.3, "한 방향으로만 밀기: 문지르기 진행 %.2f (방향을 바꿔야 함)" % ws.hold)
+	ws.gesture = ""
+	ws.hold = 0.0
 
-	# 5. 스킬 일괄 세척 2레벨 → 4개
+	# 5. 스킬: 일괄 세척 2레벨 → 물통 32개
 	sk.add_sp(10)
 	sk.buy("r_batch_wash")
 	sk.buy("r_batch_wash")
-	ws.wash_queue = [{"type": "1x2", "color": "red", "condition": "dirty"}, {"type": "1x2", "color": "red", "condition": "dirty"},
-		{"type": "1x2", "color": "red", "condition": "dirty"}, {"type": "1x2", "color": "red", "condition": "dirty"},
-		{"type": "1x2", "color": "red", "condition": "dirty"}]
+	var dq: Array = []
+	for i in 40:
+		dq.append({"type": "1x2", "color": "red", "condition": "dirty"})
+	ws.wash_queue = dq
 	var done: int = ws.process("wash")
-	check(ws.wash_batch() == 4 and done == 4 and ws.wash_queue.size() == 1, "일괄 세척 2레벨: 한 번에 %d개" % done)
+	check(ws.wash_batch() == 24 and done == 24 and ws.tub.size() == 16, "일괄 세척 2레벨: 한 번에 %d개, 남은 16개는 바로 다음 묶음으로 담김" % done)
+	ws.tub.clear()
+	ws.wash_queue.clear()
 	sk.buy("r_batch_glue")
 	sk.buy("r_fast_bench")
-	check(ws.glue_batch() == 2 and is_equal_approx(ws.hold_time("glue"), 0.75) and is_equal_approx(ws.effective_t_glue(), 0.375),
-		"일괄 접착 2개 + 손질 숙련 0.75배: 접착 1번 %.2f s, 블록당 %.3f s (붕괴 손상 공식 입력)" % [ws.hold_time("glue"), ws.effective_t_glue()])
+	check(ws.glue_batch() == 8 and is_equal_approx(ws.hold_time("glue"), 25.5) and is_equal_approx(ws.effective_t_glue(), 27.5 / 8.0),
+		"일괄 접착 8개 + 손질 숙련 0.85배: 굳는 시간 %.1f s, 블록당 %.3f s (붕괴 손상 공식 입력)" % [ws.hold_time("glue"), ws.effective_t_glue()])
 
-	# 6. 접착 → glued, 선반
-	var g: int = ws.process("glue")
-	check(g == 1 and ws.glue_queue.is_empty() and ws.stock_total() == 8, "접착: 선반 %d" % ws.stock_total())
-	check(ws.inventory.get("1x2:red", 0) >= 4, "선반 수량: 1x2:red %d" % ws.inventory.get("1x2:red", 0))
+	# 6. 접착 = 압착기: 나사 조이기(원 2바퀴) → 굳히기 → 꺼냄 (glued)
+	check(ws.click_station("glue") == "gesture" and ws.press_state == "load" and ws.gesture == "screw", "압착기 누르기: 금 간 블록 올리고 나사 조이기")
+	for i in 50:
+		var a := i * 0.3
+		ws.feed_motion(Vector2(cos(a), sin(a)) * 60.0)
+	check(ws.press_state == "pressing" and is_equal_approx(ws.press_t, 25.5), "원 2바퀴: 굳히기 시작 (%.1f s)" % ws.press_t)
+	ws.press_t = 0.01
+	for i in 4:
+		await process_frame
+	check(ws.press_state == "ready" and ws.click_station("glue") == "collect" and ws.press.is_empty(), "다 굳은 뒤 누르기: 꺼냄")
+	var g: int = ws.stock_total()
+	check(g == 28, "접착: 선반 %d" % g)
+	check(ws.inventory.get("1x2:red", 0) >= 24, "선반 수량: 1x2:red %d" % ws.inventory.get("1x2:red", 0))
 
 	# 7. 초기화는 작업장 안에서만
 	await process_frame

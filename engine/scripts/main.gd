@@ -15,6 +15,7 @@ var debris: DebrisPile
 var skill_tree: CanvasLayer
 var part_hud: CanvasLayer
 var workshop: Workshop
+var rebuilds := {}  ## 부지 id -> 표지판·재건 (scripts/rebuild.gd)
 
 
 func _ready() -> void:
@@ -77,6 +78,15 @@ func _ready() -> void:
 	skill_tree.sfx = sfx
 	add_child(skill_tree)
 	workshop.board_pressed.connect(func(): skill_tree.set_open(true))
+	# 4d 표지판 + 재건 (부지마다)
+	for f in town["fields"]:
+		var rb := preload("res://scripts/rebuild.gd").new()
+		rb.name = "Rebuild_" + String(f["id"])
+		add_child(rb)
+		var np := (f["data"] as String).get_base_dir().path_join("new_A.json")
+		rb.setup(f["id"], fields[f["id"]], np, debris, workshop, player, sfx)
+		workshop.changed.connect(rb.refresh_ghost_colors)
+		rebuilds[f["id"]] = rb
 	skill_tree.opened_changed.connect(func(o): part_hud.visible = not o; part_hud.guide.visible = not o)
 
 

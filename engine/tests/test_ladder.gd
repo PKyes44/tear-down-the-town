@@ -3,7 +3,7 @@ extends SceneTree
 ## 1. 벽을 보고 놓으면 벽 앞에 기대 선다, 다시 누르면 회수
 ## 2. 벽에 기대면 벽 꼭대기까지 늘어난다. 오르다 손을 떼면 매달리고, 맨 위에서 W 를 계속 누르면 벽 위로 올라탄다.
 ##    점프로 내린다
-## 3. 부지 1 지붕 블록(층 19 이상)은 모두, 어딘가 바닥에 세운 사다리 맨 위에서 손(3 m)이 닿는다
+## 3. 부지 1 지붕 블록(층 19 이상)은 모두, 어딘가 바닥에 세운(또는 벽에 기댄) 사다리 맨 위에서 손(3 m)이 닿는다
 ## 4. 기댄 벽 블록을 모두 빼면 사다리가 바닥에 눕는다
 
 var fails := 0
@@ -129,17 +129,33 @@ func _run() -> void:
 			spots.append(Vector3(x, floor_y, z))
 			z += 0.4
 		x += 0.4
+	# 눈 높이 후보: 홀로 세운 사다리 (발 2.1 m) + 벽에 기댄 사다리 (발 = 벽 꼭대기 - 0.1, 최대 6 m 사다리)
+	# 2026-12-22 새 마구간(벽 17단 3.9 m, 지붕 꼭대기 31단 7 m)은 홀로 세운 사다리만으로는 안 닿아 기댄 사다리를 센다
+	var eyes: Array[Vector3] = []
+	for sp in spots:
+		eyes.append(sp + Vector3(0, Ladder.TOP_STAND + 1.3, 0))
+		for dir in [Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.4), Vector3(0, 0, -0.4)]:
+			var q: Vector3 = sp + dir
+			if f.point_in_structure(Vector3(q.x, 0.1, q.z)) and not f.point_in_structure(Vector3(sp.x, 0.1, sp.z)):
+				var top := 0.0
+				var y := 0.1
+				while y < Ladder.MAX_HEIGHT and f.point_in_structure(Vector3(q.x, y, q.z)):
+					top = y
+					y += Bricks.GL
+				top = minf(top + Bricks.GL * 0.5, Ladder.MAX_HEIGHT - Ladder.RAIL_ABOVE)
+				if top > Ladder.TOP_STAND + 0.1:
+					eyes.append(Vector3(sp.x, top - 0.1 + 1.3, sp.z))
 	var unreachable := 0
 	var worst := 0.0
 	for id in roof:
 		var c := f.block_global_aabb(id).get_center()
 		var best := INF
-		for sp in spots:
-			best = minf(best, c.distance_to(sp + Vector3(0, Ladder.TOP_STAND + 1.3, 0)))
+		for e in eyes:
+			best = minf(best, c.distance_to(e))
 		worst = maxf(worst, best)
 		if best > 3.0:
 			unreachable += 1
-	check(unreachable == 0, "지붕 %d블록 모두 사다리 위에서 닿음 (가장 먼 블록 %.2f m, 손 3 m)" % [roof.size(), worst])
+	check(unreachable == 0, "지붕 %d블록 모두 사다리(홀로·기댄) 위에서 닿음 (가장 먼 블록 %.2f m, 손 3 m)" % [roof.size(), worst])
 
 	# 4. 기댄 벽을 모두 빼면 눕는다 (사다리 뒤 칸의 블록을 구조 판정 없이 강제로 뺌)
 	placed = ""

@@ -54,7 +54,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+var look_locked := false  ## 작업대 손동작 중에는 시점 고정 (마우스 이동 = 손동작)
+
+
 func _look(delta: Vector2) -> void:
+	if look_locked:
+		return
 	rotate_y(-delta.x)
 	cam.rotation.x = clampf(cam.rotation.x - delta.y, deg_to_rad(-88), deg_to_rad(88))
 

@@ -136,13 +136,19 @@ func _draw() -> void:
 		_canvas.draw_colored_polygon(PackedVector2Array([ic + Vector2(0, -12) * k, ic + Vector2(12, 10) * k, ic + Vector2(-12, 10) * k]), C_RED)
 		_canvas.draw_string(_font, ic + Vector2(-2, 7) * k, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k), Color.WHITE)
 		_canvas.draw_string(_font, r.position + Vector2(50 * k, r.size.y * 0.5 + 7 * k), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(C_TEXT, a))
-	# 작업장 길게 누르기 진행 (십자선 둘레)
+	# 작업장 손동작 진행 (십자선 둘레) + 하는 법 한 줄
 	var ws: Workshop = dismantle.workshop
-	if ws != null and ws.hold > 0.0:
+	if ws != null and (ws.hold > 0.0 or ws.gesture != ""):
 		var c := vs * 0.5
-		var col := Color(0.55, 0.8, 1.0) if ws.aim == "wash" else C_GOLD
+		var col := Color(0.55, 0.8, 1.0) if ws.gesture != "screw" else C_GOLD
 		_canvas.draw_arc(c, 18 * k, 0, TAU, 40, Color(col, 0.3), 3.0 * k, true)
 		_canvas.draw_arc(c, 18 * k, -PI / 2, -PI / 2 + TAU * ws.hold, 40, col, 4.0 * k, true)
+		var how: String = {"scrub": "누른 채 좌우로 문지르기", "scrape": "누른 채 아래로 긁기 ×3", "screw": "누른 채 원 그리기 ×2"}.get(ws.gesture, "")
+		if how != "":
+			var fs2 := int(18 * k)
+			var w2 := _font.get_string_size(how, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x
+			_canvas.draw_string_outline(_font, c + Vector2(-w2 * 0.5, 52 * k), how, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, int(6 * k), Color(0, 0, 0, 0.7))
+			_canvas.draw_string(_font, c + Vector2(-w2 * 0.5, 52 * k), how, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(col, 1.0))
 	# 부위 완료 알림
 	if _toast_t > 0.0:
 		var a := clampf(_toast_t / 0.5, 0.0, 1.0)

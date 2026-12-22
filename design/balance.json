@@ -22,5 +22,13 @@
     30.0,
     15.0
   ],
-  "_note_field_bin": "현장 수거함 (운반 2단계 스킬, 2026-12-17 사용자 OK): Lv별 담는 수 / 첫 블록부터 보내기까지 초. 다 차면 바로 보냄."
+  "_note_field_bin": "현장 수거함 (운반 2단계 스킬, 2026-12-17 사용자 OK): Lv별 담는 수 / 첫 블록부터 보내기까지 초. 다 차면 바로 보냄.",
+  "soak_time": 20.0,
+  "press_time": 30.0,
+  "scrub_px": 1800.0,
+  "scrape_px": 220.0,
+  "scrape_strokes": 3,
+  "screw_turns": 2.0,
+  "gesture_time_est": 2.0,
+  "_note_soak_press": "담가두기·압착기 (2026-12-17 사용자 결정 '담가두기 + 상태별 손동작', 수치는 추천값 → 플레이 후 조정). 물통 기본 8개(skills wash_batch)·soak_time 초, 다 불면 문지르기(scrub_px 마우스 좌우 이동량, 방향 4번 바뀜) 또는 이끼면 긁기(scrape_px × scrape_strokes). 압착기 기본 4개(glue_batch), 나사 조이기 screw_turns 바퀴 → press_time 초. t_wash_hold·t_glue_hold 는 옛 길게 누르기 값(안 씀)."
 }

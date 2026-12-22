@@ -27,9 +27,21 @@ var inventory := {}        ## "type:color" -> 개수 (공용 창고)
 var wash_queue: Array = [] ## 세척 대기 블록 dict
 var glue_queue: Array = [] ## 접착 대기 블록 dict
 var received := 0          ## 입고함에 넣은 총 수
-var hold := 0.0            ## 길게 누르기 진행 0..1
+var hold := 0.0            ## 손동작 진행 0..1 (HUD 원호)
+## 담가두기·압착기 (2026-12-17 사용자 결정 "담가두기 + 상태별 손동작", 수치는 추천값 → 플레이 후 조정)
+var tub: Array = []        ## 물통에 불리는 중인 블록
+var tub_t := 0.0           ## 물통 남은 시간 (0 이하 + 블록 있음 = 다 불음)
+var press: Array = []      ## 압착기 블록
+var press_t := 0.0         ## 압착기 남은 시간
+var press_state := ""      ## "" | "load" (나사 조이는 중) | "pressing" | "ready"
+var gesture := ""          ## 지금 하는 손동작: "scrub" 문지르기 | "scrape" 긁기 | "screw" 나사 조이기
+var _g_sum := 0.0          ## 손동작 누적량
+var _g_count := 0          ## 문지르기 방향 바뀜 / 긁기 횟수
+var _g_last := Vector2.ZERO
+var _g_stroke := 0.0
+var _g_active := false     ## 이번 프레임에 손동작 입력이 있었나
 var aim := ""              ## 지금 보고 있는 작업대
-var _test_hold := ""       ## 테스트: 이 작업대를 누르고 있는 것으로 친다
+var _test_hold := ""       ## 테스트: 이 작업대를 누르고(보고) 있는 것으로 친다
 var _labels := {}
 var _shelf_root: Node3D
 var _bodies: Array[RID] = []
@@ -77,21 +89,24 @@ func setup(p: CharacterBody3D, balance: Dictionary, fx: Node) -> void:
 # ── 규칙 ─────────────────────────────────────────────
 
 func wash_batch() -> int:
+	## 물통 용량 (기본 8, 일괄 세척 16 / 32)
 	return int(Skills.stat("wash_batch"))
 
 
 func glue_batch() -> int:
+	## 압착기 용량 (기본 4, 일괄 접착 8 / 16)
 	return int(Skills.stat("glue_batch"))
 
 
 func hold_time(station: String) -> float:
-	var base := float(bal.get("t_wash_hold", 0.5)) if station == "wash" else float(bal.get("t_glue_hold", 1.0))
+	## 불리는 시간 / 굳히는 시간 (손질 숙련 ×0.75 / ×0.5)
+	var base := float(bal.get("soak_time", 20.0)) if station == "wash" else float(bal.get("press_time", 30.0))
 	return base * Skills.stat("restore_time_mult")
 
 
 func effective_t_glue() -> float:
-	## 통제 붕괴 손상 공식(CLAUDE.md 2장)의 t_접착 = 블록 1개당 실제 접착 시간 (스킬 상태 기준)
-	return hold_time("glue") / float(glue_batch())
+	## 통제 붕괴 손상 공식(CLAUDE.md 2장)의 t_접착 = 블록 1개당 접착 시간 (굳히기 + 나사 손동작, 스킬 상태 기준)
+	return (hold_time("glue") + float(bal.get("gesture_time_est", 2.0))) / float(glue_batch())
 
 
 func player_inside() -> bool:
@@ -253,19 +268,144 @@ func receive(blocks: Array) -> int:
 	return blocks.size()
 
 
-func process(station: String) -> int:
-	## 길게 누르기 한 번이 끝났을 때: 대기열에서 batch 개를 처리해 선반으로
-	var q: Array = wash_queue if station == "wash" else glue_queue
-	var n := mini(q.size(), wash_batch() if station == "wash" else glue_batch())
+# ── 물통 (담가두기 → 다 불면 손동작으로 꺼냄) / 압착기 (나사 조이기 → 굳히기 → 꺼냄) ──
+
+func tub_ready() -> bool:
+	return not tub.is_empty() and tub_t <= 0.0
+
+
+func load_tub() -> int:
+	## 물통이 비었으면 세척 대기에서 용량만큼 담근다
+	if not tub.is_empty() or wash_queue.is_empty():
+		return 0
+	var n := mini(wash_queue.size(), wash_batch())
 	for i in n:
-		var b: Dictionary = q.pop_front()
+		tub.append(wash_queue.pop_front())
+	tub_t = hold_time("wash")
+	if sfx != null:
+		sfx.play("place")
+	_refresh()
+	return n
+
+
+func tub_gesture() -> String:
+	## 이끼 낀 블록이 섞여 있으면 긁기, 아니면 문지르기
+	for b in tub:
+		var v: Array = b.get("_vis", [])
+		if v.size() > 1 and (v[1] as Color).b > 0.3:
+			return "scrape"
+	return "scrub"
+
+
+func load_press() -> int:
+	## 압착기가 비었으면 접착 대기에서 용량만큼 올리고 나사 조이기 시작
+	if press_state != "" or glue_queue.is_empty():
+		return 0
+	var n := mini(glue_queue.size(), glue_batch())
+	for i in n:
+		press.append(glue_queue.pop_front())
+	press_state = "load"
+	_start_gesture("screw")
+	_refresh()
+	return n
+
+
+func _finish(list: Array, glued: bool) -> int:
+	for b in list:
 		b["condition"] = "ok"
-		if station == "glue":
+		if glued:
 			b["glued"] = true
 		b.erase("_vis")  # 깨끗해진 블록은 선반에서 새 견본 색으로
 		_store(b)
+	var n := list.size()
+	list.clear()
+	if sfx != null:
+		sfx.play("pop")
+	return n
+
+
+func collect_tub() -> int:
+	var n := _finish(tub, false)
+	load_tub()  # 대기가 있으면 바로 다음 묶음을 담근다
 	_refresh()
 	return n
+
+
+func collect_press() -> int:
+	var n := _finish(press, true)
+	press_state = ""
+	_refresh()
+	return n
+
+
+func process(station: String) -> int:
+	## 테스트·자동 진행용: 손동작·대기를 건너뛰고 한 묶음을 끝까지 처리한다
+	if station == "wash":
+		load_tub()
+		tub_t = 0.0
+		return collect_tub() if not tub.is_empty() else 0
+	if press_state == "":
+		load_press()
+	if press.is_empty():
+		return 0
+	gesture = ""
+	return collect_press()
+
+
+func _start_gesture(kind: String) -> void:
+	gesture = kind
+	_g_sum = 0.0
+	_g_count = 0
+	_g_last = Vector2.ZERO
+	_g_stroke = 0.0
+	hold = 0.0
+
+
+func feed_motion(rel: Vector2) -> void:
+	## 손동작 입력 (마우스 이동 px, 패드는 오른쪽 스틱을 px 로 환산). 진행도 hold 0..1
+	if gesture == "":
+		return
+	_g_active = true
+	if gesture == "scrub":  # 좌우로 문지르기: 이동량 + 방향 바뀜
+		_g_sum += absf(rel.x)
+		if rel.x != 0.0 and _g_last.x != 0.0 and signf(rel.x) != signf(_g_last.x):
+			_g_count += 1
+		if rel.x != 0.0:
+			_g_last = rel
+		hold = minf(_g_sum / float(bal.get("scrub_px", 1800.0)), float(_g_count) / 4.0)
+	elif gesture == "scrape":  # 한 방향(아래)으로 긁기 n번
+		if rel.y > 0.0:
+			_g_stroke += rel.y
+			if _g_stroke >= float(bal.get("scrape_px", 220.0)):
+				_g_count += 1
+				_g_stroke = -100000.0  # 손을 위로 되돌릴 때까지 다음 긁기 안 셈
+		elif rel.y < -2.0:
+			_g_stroke = 0.0
+		hold = float(_g_count) / float(bal.get("scrape_strokes", 3))
+	elif gesture == "screw":  # 원 그리기: 이동 방향 각도 누적
+		if rel.length() > 1.0:
+			if _g_last != Vector2.ZERO:
+				_g_sum += absf(_g_last.angle_to(rel))
+			_g_last = rel
+		hold = _g_sum / (TAU * float(bal.get("screw_turns", 2.0)))
+	hold = clampf(hold, 0.0, 1.0)
+	if hold >= 1.0:
+		_gesture_done()
+	changed.emit()
+
+
+func _gesture_done() -> void:
+	var g := gesture
+	gesture = ""
+	hold = 0.0
+	if g == "screw":
+		press_state = "pressing"
+		press_t = hold_time("glue")
+		if sfx != null:
+			sfx.play("place")
+	else:
+		collect_tub()
+	_refresh()
 
 
 func _store(b: Dictionary) -> void:
@@ -295,22 +435,65 @@ func _process(dt: float) -> void:
 			send_bin()
 		elif ceili(bin_interval() - bin_timer) != before:
 			_refresh_bin()
-	var holding := _test_hold if _test_hold != "" else (aim if Input.is_action_pressed("interact") else "")
-	if holding in ["wash", "glue"] and not (wash_queue if holding == "wash" else glue_queue).is_empty():
-		hold += dt / hold_time(holding)
-		if hold >= 1.0:
-			hold = 0.0
-			process(holding)
+	# 타이머: 해체하러 가 있는 동안에도 흐른다
+	var before := [ceili(tub_t), ceili(press_t)]
+	if not tub.is_empty() and tub_t > 0.0:
+		tub_t -= dt
+		if tub_t <= 0.0 and sfx != null:
 			sfx.play("pop")
-		changed.emit()
-	elif hold > 0.0:
-		hold = 0.0
-		changed.emit()
+	if press_state == "pressing":
+		press_t -= dt
+		if press_t <= 0.0:
+			press_state = "ready"
+			if sfx != null:
+				sfx.play("pop")
+	if before != [ceili(tub_t), ceili(press_t)]:
+		_refresh_labels()
+	# 손동작: 작업대를 보고 누르고 있는 동안만. 그동안 시점은 고정
+	var at := _test_hold if _test_hold != "" else aim
+	var pressing := _test_hold != "" or Input.is_action_pressed("interact")
+	var on := gesture != "" and pressing and ((gesture == "screw" and at == "glue") or (gesture != "screw" and at == "wash"))
+	player.look_locked = on
+	if on:
+		var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		if stick != Vector2.ZERO:
+			feed_motion(stick * 1400.0 * dt)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("interact") and aim == "board":
+	if event is InputEventMouseMotion and player != null and player.look_locked:
+		feed_motion(event.relative)
+		return
+	if not event.is_action_pressed("interact"):
+		return
+	if aim == "board":
 		board_pressed.emit()
+	elif aim == "wash":
+		click_station("wash")
+	elif aim == "glue":
+		click_station("glue")
+
+
+func click_station(station: String) -> String:
+	## 작업대를 눌렀을 때. 결과: "load" | "gesture" | "collect" | "wait" | "empty"
+	if station == "wash":
+		if tub.is_empty():
+			return "load" if load_tub() > 0 else "empty"
+		if tub_ready():
+			if gesture == "":
+				_start_gesture(tub_gesture())
+			return "gesture"
+		return "wait"
+	if press_state == "":
+		return "gesture" if load_press() > 0 else "empty"
+	if press_state == "load":
+		return "gesture"
+	if press_state == "ready":
+		collect_press()
+		if not glue_queue.is_empty():
+			load_press()  # 계속 누르고 있으면 다음 묶음 나사 조이기
+		return "collect"
+	return "wait"
 
 
 # ── 표시 ─────────────────────────────────────────────
@@ -319,11 +502,27 @@ func _refresh() -> void:
 	if _labels.is_empty():
 		return
 	_labels["intake"].text = "넣기"
-	_labels["wash"].text = "세척 %d  (×%d)" % [wash_queue.size(), wash_batch()]
-	_labels["glue"].text = "접착 %d  (×%d)" % [glue_queue.size(), glue_batch()]
-	_labels["wash"].modulate = Color(0.75, 0.9, 1.0) if not wash_queue.is_empty() else Color(1, 1, 1, 0.5)
-	_labels["glue"].modulate = Color(1.0, 0.92, 0.6) if not glue_queue.is_empty() else Color(1, 1, 1, 0.5)
+	_refresh_labels()
 	_rebuild_shelf()
+	changed.emit()
+
+
+func _refresh_labels() -> void:
+	## 숫자·아이콘 최소 (CLAUDE.md 1장): 대기 수 · 작업대 상태
+	var w := "세척 %d" % wash_queue.size()
+	if not tub.is_empty():
+		w += ("  · 불리는 중 %d초" % ceili(tub_t)) if tub_t > 0.0 else ("  · 다 불음: %s" % ("긁기" if tub_gesture() == "scrape" else "문지르기"))
+	var g := "접착 %d" % glue_queue.size()
+	if press_state == "load":
+		g += "  · 나사 조이기"
+	elif press_state == "pressing":
+		g += "  · 굳는 중 %d초" % ceili(press_t)
+	elif press_state == "ready":
+		g += "  · 다 굳음"
+	_labels["wash"].text = w
+	_labels["glue"].text = g
+	_labels["wash"].modulate = Color(0.75, 0.9, 1.0) if not (wash_queue.is_empty() and tub.is_empty()) else Color(1, 1, 1, 0.5)
+	_labels["glue"].modulate = Color(1.0, 0.92, 0.6) if not (glue_queue.is_empty() and press.is_empty()) else Color(1, 1, 1, 0.5)
 	changed.emit()
 
 

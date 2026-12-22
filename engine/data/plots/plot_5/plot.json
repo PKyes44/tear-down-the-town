@@ -1,0 +1,49 @@
+{
+ "plot": 5,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
+ "ring": 2,
+ "name": "물레방앗간",
+ "target_blocks": 3404,
+ "footprint": [
+  64,
+  56
+ ],
+ "grid_origin": [
+  -21.88,
+  -3.48
+ ],
+ "grid_origin_unit": "m",
+ "center_m": [
+  -27.2,
+  2.6
+ ],
+ "facing": 90,
+ "base_z_m": 0.0,
+ "sign_m": [
+  -20.88,
+  2.6
+ ],
+ "walk_from_workshop_m": 22.6,
+ "unlock_tool": null,
+ "opens_path_to": [],
+ "cam_before_after": {
+  "pos": [
+   -10.43,
+   11.82,
+   5.87
+  ],
+  "rot": [
+   78.57,
+   0.0,
+   -241.19
+  ],
+  "target": [
+   -27.2,
+   2.6,
+   2.0
+  ],
+  "fov": 50
+ }
+}

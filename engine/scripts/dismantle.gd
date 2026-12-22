@@ -91,6 +91,9 @@ func setup(p: CharacterBody3D, hl: Node, ov: Node, fx: Node, pile: DebrisPile) -
 
 
 func _on_aim(f: BrickField, id: int) -> void:
+	if f != null and not f.pullable:
+		f = null
+		id = -1
 	aim_field = f
 	aim_id = id
 	refresh_aim()

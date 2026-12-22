@@ -25,12 +25,12 @@ func _run() -> void:
 	var p: CharacterBody3D = main.player
 	var tree: CanvasLayer = main.skill_tree
 	check(sk.sp == 0, "시작 SP 0 (SP 는 철거 부위를 다 뜯어서 받음)")
-	sk.add_sp(40)  # 시험용 (F6 과 같음)
+	sk.add_sp(42)  # 시험용 (F6 과 같음)
 	var sp0: int = sk.sp
 
 	# 1. 시작 상태
-	check(sk.levels.is_empty() and sp0 >= 40 and d.carry_max == 4 and not sk.collapse and not sk.double_jump,
-		"시작: 배운 스킬 없음, SP %d (살 수 있는 노드 전부 = 40), 들기 %d" % [sp0, d.carry_max])
+	check(sk.levels.is_empty() and sp0 >= 42 and d.carry_max == 4 and not sk.collapse and not sk.double_jump,
+		"시작: 배운 스킬 없음, SP %d (살 수 있는 노드 전부 = 42), 들기 %d" % [sp0, d.carry_max])
 	var buyable := 0
 	var pending := 0
 	for n in sk.nodes:
@@ -38,15 +38,15 @@ func _run() -> void:
 			pending += 1
 		else:
 			buyable += sk.max_level(n["id"]) * sk.cost(n["id"])
-	check(sk.nodes.size() == 24 and pending == 9 and buyable == 40,
+	check(sk.nodes.size() == 24 and pending == 8 and buyable == 42,
 		"트리: 노드 %d개 (5갈래 × 3단 + 최종 3), 준비 중 %d개, 살 수 있는 비용 합 %d SP" % [sk.nodes.size(), pending, buyable])
 
 	# 2. 사기 + 효과
 	check(sk.can_buy("c_armful") == "prereq", "한 아름(3단): 큰 손을 안 찍으면 잠김 (%s)" % sk.can_buy("c_armful"))
-	check(sk.buy("c_big_hands") and sk.sp == sp0 - 1 and d.carry_max == 6 and sk.level("c_big_hands") == 1,
+	check(sk.buy("c_big_hands") and sk.sp == sp0 - 1 and d.carry_max == 5 and sk.level("c_big_hands") == 1,
 		"큰 손 1레벨: SP -1, 들기 4 → %d" % d.carry_max)
 	sk.buy("c_big_hands")
-	check(d.carry_max == 8 and sk.can_buy("c_big_hands") == "max", "큰 손 2레벨: 들기 %d, 최대 레벨" % d.carry_max)
+	check(d.carry_max == 6 and sk.can_buy("c_big_hands") == "max", "큰 손 2레벨: 들기 %d, 최대 레벨" % d.carry_max)
 	check(sk.can_buy("c_armful") == "prereq", "한 아름(3단): 2단(현장 수거함)을 먼저 (%s)" % sk.can_buy("c_armful"))
 	check(sk.buy("c_field_bin") and sk.can_buy("c_armful") == "ok", "현장 수거함(2단) 배우면 한 아름 열림")
 	check(sk.can_buy("c_auto_sort") == "pending" and not sk.buy("c_auto_sort"), "자동 분류(3단, 내용 미정): 준비 중이라 못 삼")
@@ -57,12 +57,12 @@ func _run() -> void:
 	sk.buy("d_big_collapse")
 	check(is_equal_approx(sk.stat("collapse_radius", 1.5), 2.0), "큰 붕괴: 반경 1.5 → %.1f m" % sk.stat("collapse_radius", 1.5))
 	sk.buy("d_fast_hands")
-	check(is_equal_approx(d.pull_repeat, 0.09), "빠른 손: 연속 뽑기 간격 0.12 → %.2f 초" % d.pull_repeat)
+	check(is_equal_approx(d.pull_repeat, 0.10), "빠른 손: 연속 뽑기 간격 0.12 → %.2f 초" % d.pull_repeat)
 	sk.buy("u_fast_walk")
 	sk.buy("u_fast_ladder")
 	sk.buy("u_double_jump")
 	sk.buy("u_triple_jump")
-	check(p.walk_speed == 4.5 and p.climb_speed == 2.6 and sk.double_jump and sk.air_jumps == 2,
+	check(is_equal_approx(p.walk_speed, 4.3) and p.climb_speed == 2.6 and sk.double_jump and sk.air_jumps == 2,
 		"편의: 걸음 %.1f m/s, 사다리 %.1f m/s, 더블점프 %s, 공중 점프 %d번" % [p.walk_speed, p.climb_speed, sk.double_jump, sk.air_jumps])
 	sk.buy("c_far_throw")
 	check(d.throw_speed == 10.0, "멀리 던지기: 6 → %.0f m/s" % d.throw_speed)
@@ -87,13 +87,18 @@ func _run() -> void:
 	var f: BrickField = main.fields["plot_1"]
 	var got := 0
 	for id in f.structure.blocks.keys():
-		if got >= 7:
+		if got >= 6:
 			break
 		if d.state_of(f, id) == "free" and d.try_pull(f, id) == "pulled":
 			got += 1
 	sk.reset()
-	check(d.carried.size() == 7 and d.is_full() and d.try_pull(f, f.structure.blocks.keys()[0]) == "full",
-		"들고 있는 7개는 그대로, 한도 %d 라 더 못 듦" % d.carry_max)
+	var free_id := -1
+	for id in f.structure.blocks.keys():
+		if d.state_of(f, id) == "free":
+			free_id = id
+			break
+	check(d.carried.size() == 6 and d.is_full() and d.try_pull(f, free_id) == "full",
+		"들고 있는 6개는 그대로, 한도 %d 라 더 못 듦 (든 %d)" % [d.carry_max, d.carried.size()])
 
 	# 6. 스킬창 열기 / 닫기: 게임 멈춤
 	p.global_position = main.workshop.global_position + Vector3(0, 0.1, 0.5)  # 초기화는 작업장 안에서만

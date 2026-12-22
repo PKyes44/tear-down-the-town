@@ -107,7 +107,7 @@ func _run() -> void:
 	var n := ids.size()
 	var need := maxf(0.0, 1.2 * n * bal["t_dismantle"] - (bal["t_collapse_hold"] + n * bal["t_pickup_debris"]))
 	var eb := mini(n, int(floor(need * 0.25 / bal["t_broken_restore"])))
-	var ec := mini(n - eb, int(floor(need * 0.75 / bal["t_glue"])))
+	var ec := mini(n - eb, int(floor(need * 0.75 / main.workshop.effective_t_glue())))  # t_접착 = 작업장 실제 (압착기, 2026-12-22)
 	check(d.preview["cracked"] == ec and d.preview["broken"] == eb,
 		"손상 공식: %d개 → 금 %d, 파손 %d, 추가 %.1f초" % [n, d.preview["cracked"], d.preview["broken"], d.preview["extra_s"]])
 

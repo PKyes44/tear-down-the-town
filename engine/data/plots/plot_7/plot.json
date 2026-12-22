@@ -1,0 +1,49 @@
+{
+ "plot": 7,
+ "supply": {},
+ "variants": [],
+ "self_sufficient_A": null,
+ "ring": 2,
+ "name": "여관",
+ "target_blocks": 5840,
+ "footprint": [
+  88,
+  76
+ ],
+ "grid_origin": [
+  23.78,
+  2.71
+ ],
+ "grid_origin_unit": "m",
+ "center_m": [
+  31.0,
+  -5.65
+ ],
+ "facing": 270,
+ "base_z_m": 0.0,
+ "sign_m": [
+  22.78,
+  -5.65
+ ],
+ "walk_from_workshop_m": 22.8,
+ "unlock_tool": "conveyor",
+ "opens_path_to": [],
+ "cam_before_after": {
+  "pos": [
+   9.44,
+   -17.51,
+   7.54
+  ],
+  "rot": [
+   77.3,
+   0.0,
+   -61.19
+  ],
+  "target": [
+   31.0,
+   -5.65,
+   2.0
+  ],
+  "fov": 50
+ }
+}

@@ -18,6 +18,7 @@ const LAYER_PLAYER := 8
 const LAYER_DEBRIS := 16
 
 var field_id := ""
+var pullable := true      ## false = 재건한 건물 (조준·뽑기 대상 아님)
 var blocks := {}          ## id -> Dictionary (old.json 항목 그대로)
 var _mmi := {}            ## type -> MultiMeshInstance3D
 var _slot := {}           ## id -> [type, instance index]
