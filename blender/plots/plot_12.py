@@ -35,16 +35,18 @@ TRIM, ROOF, WOOD, LEAF, FLOWER = "cream", "blue", "timber", "green", "white"
 # 레퍼런스 사진 2 (동쪽 끝) 를 길 쪽 정면으로: 문 없는 큰 박공 몸체 + 세로 띠 + 작은 기둥 회랑,
 # 왼쪽 낮은 박공 예배당, 오른쪽 사각뿔 예배당, 그 뒤로 쌍탑, 더 뒤에 십자 날개(옆 박공 끝벽, 사진 1).
 # 가운데 몸체 (정면 박공, 뒤로 십자 교차부까지)
-MX0, MX1, MY0, MY1, M_TOP = 32, 77, 1, 101, 32
+FLOWER_P = 0.64                          # 화단 꽃 밀도 (블록 수 맞춤에 쓰는 손잡이)
+G = 48                                   # 앞 정원 깊이 (2026-12-22 사용자: 정원을 앞으로, 건물은 뒤로)
+MX0, MX1, MY0, MY1, M_TOP = 32, 77, 1 + G, 101 + G, 32
 # 십자 날개 (용마루 x 방향, 바깥 끝 박공)
-WX0, WX1, WY0, WY1, W_TOP = 4, 105, 52, 91, 32
+WX0, WX1, WY0, WY1, W_TOP = 10, 99, 52 + G, 91 + G, 29
 # 쌍탑 (예배당 뒤, 몸체 양옆)
-TW, T_TOP = 20, 55
-TL, TR, TY0 = MX0 - TW, MX1 + 1, 30
+TW, T_TOP = 20, 51
+TL, TR, TY0 = MX0 - TW, MX1 + 1, 30 + G
 # 앞 예배당: 왼쪽 박공(용마루 y), 오른쪽 사각뿔
-CL = (MX0 - 20, 1, MX0 - 1, 28)
-CR = (MX1 + 1, 1, MX1 + 20, 22)
-C_TOP = 16
+CL = (MX0 - 20, 1 + G, MX0 - 1, 28 + G)
+CR = (MX1 + 1, 1 + G, MX1 + 20, 22 + G)
+C_TOP = 14
 
 W1 = [('1x6', 0), ('1x6', 90), ('1x4', 0), ('1x4', 90), ('1x3', 0), ('1x3', 90), ('1x2', 0), ('1x2', 90), ('1x1', 0)]
 
@@ -278,12 +280,12 @@ def build_tower(s, x0, tag):
     y0 = TY0
     x1, y1 = x0 + TW - 1, y0 + TW - 1
     out = x0 if x0 < MX0 else x1
-    wins = [('x', x0 + 9, y0, 2, 22, 27), ('y', y0 + 9, out, 2, 22, 27), ('y', y0 + 9, out, 2, 31, 36)]
+    wins = [('x', x0 + 9, y0, 2, 22, 27), ('y', y0 + 9, out, 2, 22, 28)]
     for i in (5, 9, 13):        # 위 두 층: 사면 세 쌍창 (레퍼런스의 3연 아치)
-        for (l0, l1) in ((39, 44), (47, 52)):
+        for (l0, l1) in ((36, 41), (44, 48)):
             wins += [('x', x0 + i, y0, 2, l0, l1), ('x', x0 + i, y1, 2, l0, l1), ('y', y0 + i, out, 2, l0, l1),
                      ('y', y0 + i, x1 if out == x0 else x0, 2, l0, l1)]
-    walls(s, ring_cells(x0, y0, x1, y1), 0, T_TOP, tag, wins=wins, band=(37, 45), arcade=(T_TOP - 1, 36),
+    walls(s, ring_cells(x0, y0, x1, y1), 0, T_TOP, tag, wins=wins, band=(34, 42), arcade=(T_TOP - 1, 33),
           quoins={(x0, y0), (x1, y0), (x0, y1), (x1, y1)})
     hip_roof(s, x0, y0, x1, y1, T_TOP + 1, tag + "_roof", per=2, finial=True)
 
@@ -293,7 +295,7 @@ def build_church(s):
     # 정면: 세로 띠 (벽 앞 y=0 에 2칸 폭 기둥, 0~24단) — 모서리 2 + 가운데 2
     for px in (MX0, MX1 - 1, m - 8, m + 7):
         for L in range(0, 25):
-            s.fill({(px, 0), (px + 1, 0)}, L, "butter", [('1x2', 90), ('1x1', 0)], mix=False, tag="main_front")
+            s.fill({(px, MY0 - 1), (px + 1, MY0 - 1)}, L, "butter", [('1x2', 90), ('1x1', 0)], mix=False, tag="main_front")
     # 정면 창: 1단 세 창 (넓은 가운데 칸), 2단 세 창, 박공에 작은 창
     wins = [('x', m - 5, MY0, 4, 4, 12), ('x', m - 1, MY0, 2, 3, 13) if False else ('x', m + 1, MY0, 4, 4, 12),
             ('x', MX0 + 5, MY0, 2, 4, 12), ('x', MX1 - 6, MY0, 2, 4, 12),
@@ -350,7 +352,7 @@ def build_church(s):
 
 
 BOXES = [(MX0, MY0, MX1, MY1), (WX0, WY0, WX1, WY1), (TL, TY0, TL + TW - 1, TY0 + TW - 1),
-         (TR, TY0, TR + TW - 1, TY0 + TW - 1), CL, CR, (MX0, 0, MX1, 0)]
+         (TR, TY0, TR + TW - 1, TY0 + TW - 1), CL, CR, (MX0, MY0 - 1, MX1, MY0 - 1)]
 
 
 def outside(x, y):
@@ -359,15 +361,66 @@ def outside(x, y):
 
 
 def build_yard(s):
-    """레퍼런스처럼 풀밭 + 낮은 돌담(앞·옆) + 꽃 조금. 남는 수는 풀 1x1."""
-    wall = (line_x(2, 107, FD - 2) | line_y(1, 2, FD - 2) | line_y(108, 2, FD - 2))
-    for L in range(2):
-        s.fill(wall, L, STONE if L == 0 else TRIM, [('1x6', 0), ('1x6', 90), ('1x4', 0), ('1x4', 90), ('1x2', 0), ('1x2', 90), ('1x1', 0)], tag="yard_wall")
+    """앞 정원 (사용자 레퍼런스: 정형 정원). y 0..G-2. 가운데 자갈길 + 십자길, 둥근 분수, 산울타리 화단 4개
+    (꽃·둥근 토피어리·조각상), 양옆 삼나무 줄, 길 입구 화분."""
+    c = (FW - 1) / 2                     # 54.5
+    fy = 22                              # 분수 중심 y (칸 경계 22.5)
+    fcx, fcy = c, fy + 0.5
+    GRAVEL = (("cream", "white"), (7, 3))
+    dist = lambda x, y: ((x - fcx) ** 2 + (y - fcy) ** 2) ** 0.5
+    basin = {(x, y) for x in range(44, 66) for y in range(12, 34) if dist(x, y) <= 8.5}
+    rim = {(x, y) for (x, y) in basin if dist(x, y) > 6.6}
+    water = basin - rim
+    path = {(x, y) for x in range(50, 60) for y in range(0, G - 1)} | {(x, y) for x in range(6, 104) for y in range(fy - 2, fy + 4)}
+    path |= {(x, y) for x in range(42, 68) for y in range(10, 36) if dist(x, y) <= 10.5}    # 분수 둘레 자갈 마당
+    path -= basin
+    s.fill(path, 0, GRAVEL, [('2x6', 0), ('2x6', 90), ('2x4', 0), ('2x4', 90), ('2x3', 0), ('2x2', 0), ('1x2', 0), ('1x2', 90), ('1x1', 0)], tag="yard_path")
+    # 분수: 크림 테두리 2단, 물(유리색) 0단, 가운데 기둥 + 위 접시
+    for L in (0, 1):
+        s.fill(rim, L, TRIM, [('1x3', 0), ('1x3', 90), ('1x2', 0), ('1x2', 90), ('1x1', 0)], tag="yard_fountain")
+    s.fill(water, 0, "glass", [('2x4', 0), ('2x4', 90), ('2x2', 0), ('1x2', 0), ('1x2', 90), ('1x1', 0)], tag="yard_fountain")
+    cx0 = int(c)                          # 54
+    for L in range(1, 4):
+        s.put('2x2', cx0, fy, L, 0, TRIM, "yard_fountain")
+    s.put('2x4', cx0, fy - 1, 4, 0, TRIM, "yard_fountain"); s.put('2x4', cx0 - 1, fy, 5, 90, TRIM, "yard_fountain")
+    s.put('2x2', cx0, fy, 6, 0, "glass", "yard_fountain")
+    # 화단 4개: 산울타리 테두리(초록 2칸 x 2단) + 안쪽 꽃 무늬 + 네 모서리 둥근 토피어리 + 가운데 조각상
+    beds = [(8, 2, 46, fy - 4), (63, 2, 101, fy - 4), (8, fy + 6, 46, G - 4), (63, fy + 6, 101, G - 4)]
     rf = random.Random(4)
-    for x in range(FW):
-        for y in range(FD):
-            if outside(x, y) and (x, y, 0) not in s.g.occ and y < 30 and rf.random() < 0.2:
-                s.put('1x1', x, y, 0, 0, rf.choice([LEAF, FLOWER, "yellow", LEAF, LEAF]), "yard_garden")
+    flowers = ["yellow", "white", "pink", "red", "yellow", "butter"]
+    for bi, (x0, y0, x1, y1) in enumerate(beds):
+        border = {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)
+                  if x < x0 + 2 or x > x1 - 2 or y < y0 + 2 or y > y1 - 2}
+        gap = {(x, y) for (x, y) in border if (abs(x - (x0 + x1) / 2) < 2)}        # 화단 입구
+        border -= gap
+        for L in (0, 1):
+            s.fill(border, L, LEAF, [('2x6', 0), ('2x6', 90), ('2x4', 0), ('2x4', 90), ('2x2', 0), ('1x2', 0), ('1x2', 90), ('1x1', 0)], tag="yard_garden")
+        for (qx, qy) in ((x0, y0), (x1 - 1, y0), (x0, y1 - 1), (x1 - 1, y1 - 1)):    # 모서리 토피어리
+            s.put('2x2', qx, qy, 2, 0, LEAF, "yard_garden"); s.put('column', qx, qy, 3, 0, LEAF, "yard_garden")
+        mx, my = (x0 + x1) // 2, (y0 + y1) // 2
+        inner = {(x, y) for x in range(x0 + 2, x1 - 1) for y in range(y0 + 2, y1 - 1)}
+        for (x, y) in sorted(inner):           # 꽃: 줄무늬 띠 (색은 화단마다 다르게)
+            band = ((x - mx) // 3 + (y - my) // 2) % 3
+            if abs(x - mx) <= 1 and abs(y - my) <= 1:
+                continue
+            if band == 0 and rf.random() < FLOWER_P:
+                s.put('1x1', x, y, 0, 0, flowers[(bi + band) % len(flowers)], "yard_garden")
+            elif band == 1 and rf.random() < 0.15:
+                s.put('1x1', x, y, 0, 0, LEAF, "yard_garden")
+        s.put('2x2', mx - 1, my - 1, 0, 0, "gray", "yard_statue")        # 조각상: 받침 + 흰 기둥 3 + 머리
+        for L in (1, 2, 3):
+            s.put('column', mx - 1, my - 1, L, 0, "white", "yard_statue")
+        s.put('1x1', mx - 1, my - 1, 4, 0, "white", "yard_statue")
+    # 양옆 삼나무 줄 (초록 둥근 기둥 7단) + 길 입구 화분
+    for x in (2, 106):
+        for y in range(2, G - 2, 6):
+            for L in range(6):
+                s.put('column', x, y, L, 0, LEAF, "yard_garden")
+            s.put('column', x + 1, y, 0, 0, LEAF, "yard_garden")
+    for x in (48, 61):
+        for y in (1, G - 3):
+            s.put('column', x, y, 0, 0, TRIM, "yard_garden"); s.put('column', x, y, 1, 0, TRIM, "yard_garden")
+            s.put('1x1', x, y, 2, 0, "red", "yard_garden")
 
 
 def build_new_a():
@@ -381,6 +434,18 @@ def build_new_a():
     while len(s.steps) < TARGET and free:
         x, y = free.pop()
         s.put('1x1', x, y, 0, 0, LEAF, "yard_grass")
+    if len(s.steps) > TARGET:          # 넘치면 화단 꽃(0단 1x1, 위에 아무것도 없음)을 몇 개 뺀다
+        cand = [b for b in s.steps if s.tag[b.id] == "yard_garden" and b.type == '1x1' and b.layer == 0
+                and (b.pos[0], b.pos[1], 1) not in s.g.occ]
+        r.shuffle(cand)
+        for b in cand[:len(s.steps) - TARGET]:
+            s.g.remove(b.id)
+        gone = {b.id for b in cand[:len(s.steps) - TARGET]}
+        keep = [b for b in s.steps if b.id not in gone]
+        g2 = Grid(); tag2 = {}; steps2 = []
+        for n, b in enumerate(keep):
+            nb = Block(n, b.type, b.color, b.pos, b.rot); g2.place(nb); steps2.append(nb); tag2[n] = s.tag[b.id]
+        s.g, s.steps, s.tag = g2, steps2, tag2
     return s
 
 
@@ -461,8 +526,8 @@ def build_old(a: B):
         if t.startswith("towerL_roof") and noise(x // 3, y // 3) < 0.4:   # 왼쪽 탑 지붕 구멍
             rm(b.id); continue
         if t.startswith(("main_roof", "main_gable")):       # 2) 몸체 지붕 가운데 붕괴
-            e1 = ((x - 55) / 30) ** 2 + ((y - 70) / (18 + 4 * noise(x // 3))) ** 2
-            e2 = ((x - 66) / 7) ** 2 + ((y - 106) / 6) ** 2
+            e1 = ((x - 55) / 30) ** 2 + ((y - 69 - G) / (18 + 4 * noise(x // 3))) ** 2
+            e2 = ((x - 66) / 7) ** 2 + ((y - 105 - G) / 6) ** 2
             if e1 < 1 or e2 < 1:
                 rm(b.id); continue
         if t.startswith("main") and y == MY0 and L > 24 + abs(x - 40) * 0.5 + noise(x, L) * 3:   # 정면 박공 왼쪽 위 무너짐
