@@ -2,14 +2,14 @@
 
   python -I blender/plots/plot_4.py           -> export/plots/plot_4/{old,new_A,plot,parts}.json
   python -I blender/plots/plot_4.py --dry     -> 숫자만 출력 (export 안 함)
-  python -I blender/plots/plot_4.py --photo <폴더>  -> 시안: 창 유리 + 짙은 지붕(slate_dark). <폴더>/plot_4 에만 쓴다.
-      CLAUDE.md 6장(유리는 부지 10부터, 색 목록)과 달라서 사용자 결정 전에는 export/ 에 쓰지 않는다.
+  python -I blender/plots/plot_4.py --glass <폴더>  -> 시안: 창에 유리 블록. <폴더>/plot_4 에만 쓴다.
+      사용자가 고르지 않은 안 (2026-12-22 "짙은 지붕만"). CLAUDE.md 6장: 유리는 부지 10부터.
 
 순수 Python (bpy 불필요). 시드 고정. 로컬 좌표: 정면(길) = -y.
 이전 잡화점 생성기·데이터는 브랜치 claude/plot-4-general-store 에 보관.
 
 형태 (사진 기준): 오른쪽 = 길 쪽으로 나온 가파른 박공 날개 (굵은 나무 박공널, 아치 창 + 꽃 상자, 1층 내민 창),
-왼쪽 = 옆으로 누운 슬레이트 지붕 본채 (처마를 뚫고 올라온 창, 나무 포치), 왼쪽 끝 = 높은 돌 굴뚝, 벽을 타는 담쟁이,
+왼쪽 = 옆으로 누운 슬레이트 지붕 본채 (처마를 뚫고 올라온 창, 나무 포치), 왼쪽 끝 = 높은 돌 굴뚝 (사진의 담쟁이는 2026-12-22 사용자 요청으로 뺌),
 앞마당 = 돌계단 + 판석 길 + 둥근 화단. 사진에 없는 뒷면은 같은 양식 (박공 + 아치 창, 지붕창).
 폐허(old) = 재건 A 와 같은 블록 집합(종류·색·개수)을 무너뜨린 것 (자급).
 """
@@ -40,8 +40,8 @@ MID = 52                                # 박공 가운데 왼쪽 칸 (대칭축
 DORM = (17, 27)                         # 처마를 뚫는 창 벽 x 범위
 AGING_SEED = 44
 
-PHOTO = "--photo" in sys.argv            # 시안 스위치 (기본 꺼짐)
-SLATE, TRIM, DARK = "slate_dark" if PHOTO else "blue", "brown", "timber"
+GLASS = "--glass" in sys.argv            # 유리 창 시안 스위치 (기본 꺼짐)
+SLATE, TRIM, DARK = "slate_dark", "brown", "timber"
 STONES = [("cream", 42), ("gray", 24), ("thatch", 16), ("butter", 13), ("pink", 5)]   # 꿀빛 막돌: 블록마다 섞음
 LEAF = [("green", 70), ("bottle", 30)]
 PAVE = [("gray", 65), ("cream", 35)]
@@ -257,7 +257,7 @@ def chimney(s):
         if L == CH_TOP:
             s.fill(rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1), L, DARK, FLAT_OPTS)
             continue
-        s.fill(ring, L, STONES, LONG_OPTS, mix=L % (4 if PHOTO else 2) == 0)
+        s.fill(ring, L, STONES, LONG_OPTS if GLASS else WALL_OPTS, mix=not GLASS or L % 4 == 0)
 
 
 def dormer(s, back):
@@ -341,14 +341,14 @@ def house(target=None):
     s.cur = "wall_r"
     # 시안은 유리에 쓸 블록을 내려고 옆 창 수를 줄인다 (총 3,892 유지)
     for a in (22, 33, 44):
-        if not PHOTO or a != 33:
+        if not GLASS or a != 33:
             void |= window(s, "y", GX1, a, 5, 10)
-        if not PHOTO or a == 33:
+        if not GLASS or a == 33:
             void |= window(s, "y", GX1, a, 14, 18)
-    if not PHOTO:
+    if not GLASS:
         void |= window(s, "y", GX0, 49, 5, 10)
     s.cur = "wall_l"
-    if not PHOTO:
+    if not GLASS:
         void |= window(s, "y", LX0, 24, 5, 10)
     void |= window(s, "y", LX0, 39, 5, 10)
     void |= window(s, "y", LX0, 24, 14, 18)
@@ -386,11 +386,11 @@ def house(target=None):
             if L == WALL:                             # 처마 밑 나무 보
                 eave = {q for q in cells if q in lf | lb | gr or (q in gf | gb and (q[0] <= GX0 + 5 or q[0] >= GX1 - 5))}
                 s.fill(eave, L, TRIM, BIG_OPTS)
-            s.fill(cells, L, STONES, WALL_OPTS if name == "wall_f" and not PHOTO else LONG_OPTS, mix=(L % 4 == 0 if PHOTO else name == "wall_f" or L % 3 == 0) and not (PHOTO and name in ("wall_b", "wall_r")))
+            s.fill(cells, L, STONES, WALL_OPTS if name == "wall_f" and not GLASS else LONG_OPTS, mix=(L % 4 == 0 if GLASS else name == "wall_f" or L % 3 < 2) and not (GLASS and name in ("wall_b", "wall_r")))
 
     dormer_top(s, False)
     dormer_top(s, True)
-    if PHOTO:
+    if GLASS:
         glaze(s, void)
 
     # --- 박공 날개 지붕 (용마루 y 방향). 앞뒤 2칸 내밈, 끝 줄은 나무 박공널 ---
@@ -415,7 +415,7 @@ def house(target=None):
             cells = {(x, y) for x in range(xl + 2, xr) if (x, y, L) not in void}
             if L >= 31:                               # 꼭대기 나무 기둥
                 s.put("1x2", MID, y, L, 90, TRIM)
-            s.fill(cells, L, STONES, LONG_OPTS if PHOTO and nm == "gable_b" else WALL_OPTS, mix=not (PHOTO and nm == "gable_b"))
+            s.fill(cells, L, STONES, LONG_OPTS if GLASS and nm == "gable_b" else WALL_OPTS, mix=not (GLASS and nm == "gable_b"))
         k += 1
     top_g = WALL + 1 + k
     s.cur = "roof_gr"
@@ -440,7 +440,7 @@ def house(target=None):
                 for x in range(xa, xb, 2):
                     s.put("slope", x, y, L, rot, SLATE)
         s.cur = "gable_l"
-        s.fill({(LX0, y) for y in range(yf + 2, yb)}, L, STONES, LONG_OPTS if PHOTO else WALL_OPTS, mix=not PHOTO)
+        s.fill({(LX0, y) for y in range(yf + 2, yb)}, L, STONES, LONG_OPTS if GLASS else WALL_OPTS, mix=not GLASS)
         k += 1
     top_l = WALL + 1 + k
     s.cur = "roof_lf"
@@ -453,43 +453,8 @@ def house(target=None):
 
 
 def garden(s):
-    """담쟁이, 판석 길, 둥근 화단, 풀숲."""
-    s.cur = "ivy"
+    """판석 길, 둥근 화단, 풀숲."""
     r = random.Random(11)
-    IV = [("1x4", 90), ("1x3", 90), ("1x2", 90)] + [("1x1", 0)] if PHOTO else [("1x3", 90), ("1x2", 90), ("1x2", 90), ("1x1", 0)]
-
-    def ivy_h(x):                                     # 앞 박공 벽 담쟁이 높이 (사진: 창 왼쪽이 가장 높고 오른쪽은 낮다)
-        if x <= 48:
-            return 27 - abs(x - 45) * 1.1
-        if x <= 56:
-            return 16.4
-        return 22.5 - abs(x - 60) * 0.9
-    jit = {x: r.uniform(-1.6, 1.2) for x in range(FW)}
-    for L in range(0, 28):
-        cells = set()
-        for x in range(GX0, GX1):
-            if L > ivy_h(x) + jit[x]:
-                continue
-            low = 41 + 1.5 * math.sin(L * 0.9)        # 땅에서 올라오는 줄기는 내민 창 왼쪽까지만
-            if L <= 14 and x > low:
-                continue
-            if 49 <= x <= 56 and L >= 17:
-                continue
-            if r.random() < 0.13:
-                continue
-            cells.add((x, GY0 - 1))
-        s.fill(cells, L, LEAF, IV, mix=True)
-    # 포치 지붕 오른쪽 위로 넘어간 덩굴 (본채 벽)
-    for L in range(15, 20):
-        s.fill({(x, LY0 - 1) for x in range(28 + (L - 15) // 2, LX1 + 1) if r.random() < 0.85}, L, LEAF, IV, mix=True)
-    # 뒤 박공 오른쪽(사진 앞면과 대칭) 담쟁이
-    for L in range(0, 25):
-        s.fill({(x, GY1 + 1) for x in range(63, GX1 + 1) if L <= 24 - abs(x - 67) * 2.6 + jit[x] and r.random() > 0.12}, L, LEAF, IV, mix=True)
-    # 굴뚝·왼벽 아래 덩굴
-    for L in range(0, 13):
-        s.fill({(LX0 - 1, y) for y in range(LY0, 28) if L <= 12 - abs(y - 25) * 2.2 + r.uniform(-1, 1)}, L, LEAF,
-               [("1x3", 0), ("1x2", 0), ("1x1", 0)], mix=True)
-
     s.cur = "path"
     bx, by, brx, bry = 40.0, 6.0, 7.0, 4.2            # 둥근 화단
     ell = lambda x, y, g=0.0: ((x + 0.5 - bx) / (brx + g)) ** 2 + ((y + 0.5 - by) / (bry + g)) ** 2
@@ -668,7 +633,7 @@ def camera(pj):
 PARTS = [("roof_gl", "박공 지붕 왼쪽"), ("roof_gr", "박공 지붕 오른쪽"), ("roof_lf", "본채 지붕 앞"), ("roof_lb", "본채 지붕 뒤"),
          ("dormer_f", "앞 지붕창"), ("dormer_b", "뒤 지붕창"), ("chimney", "굴뚝"),
          ("gable_f", "앞 박공"), ("gable_b", "뒤 박공"), ("gable_l", "왼쪽 박공"),
-         ("bay", "내민 창"), ("porch", "포치"), ("ivy", "담쟁이"),
+         ("bay", "내민 창"), ("porch", "포치"),
          ("wall_f", "앞벽"), ("wall_b", "뒷벽"), ("wall_l", "왼벽"), ("wall_r", "오른벽"), ("inside", "속벽"),
          ("garden", "정원"), ("path", "판석 길"), ("fallen", "떨어진 블록")]
 
@@ -677,8 +642,8 @@ def main():
     dry = "--dry" in sys.argv
     out = ROOT / "export" / "plots" / f"plot_{PLOT}"
     src = out / "plot.json"
-    if PHOTO:
-        out = Path(sys.argv[sys.argv.index("--photo") + 1]).resolve() / f"plot_{PLOT}"
+    if GLASS:
+        out = Path(sys.argv[sys.argv.index("--glass") + 1]).resolve() / f"plot_{PLOT}"
     s, top = house(None if dry else TARGET)
     order = sorted(s.steps, key=lambda b: (b.layer, min(abs(b.pos[0] - GX0), abs(b.pos[0] - GX1), abs(b.pos[1] - GY0), abs(b.pos[1] - GY1)),
                                            b.pos[0], b.pos[1]))
