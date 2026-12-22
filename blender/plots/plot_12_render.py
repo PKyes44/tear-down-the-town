@@ -1,7 +1,7 @@
 """부지 12 전/후 비교 렌더 (같은 카메라). Cycles CPU, look.py 매트 칠 재질 + brick_batch 실제 블록 메쉬.
 
   blender -b --python blender/plots/plot_12_render.py -- <old.json|new_A.json> <out.png> <cam> [samples]
-cam: q34 (정면 3/4, 남동쪽) | front (정면) | aerial (부감)
+cam: q34 (정면 3/4, 남동쪽) | front (정면) | rear (뒤 3/4, 북서쪽) | aerial (부감)
 old.json 은 폐허 룩(채도↓, 때·이끼), new_A.json 은 재건 룩.
 """
 import json
@@ -93,6 +93,7 @@ cx, cy = FW / 2 * GX, FD / 2 * GX
 CAMS = {
     "q34": ((cx + 27.0, -17.0, 12.0), (cx, cy - 3.0, 6.5), 28),
     "front": ((cx, -30.0, 6.0), (cx, cy - 6.0, 8.5), 30),
+    "rear": ((cx - 27.0, FD * GX + 17.0, 12.0), (cx, cy + 3.0, 6.5), 28),
     "aerial": ((cx + 26.0, -10.0, 30.0), (cx, cy, 0.0), 30),
 }
 loc, tgt, lens = CAMS[CAM]
