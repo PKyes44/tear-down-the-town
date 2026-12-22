@@ -95,6 +95,7 @@ CAMS = {
     "front": ((cx, -30.0, 6.0), (cx, cy - 6.0, 8.5), 30),
     "rear": ((cx - 27.0, FD * GX + 17.0, 12.0), (cx, cy + 3.0, 6.5), 28),
     "aerial": ((cx + 26.0, -10.0, 30.0), (cx, cy, 0.0), 30),
+    "close": ((cx + 7.0, -3.0, 3.0), (cx, 9.3, 5.6), 30),     # 정면 창 클로즈업 (정원 앞에서)
 }
 loc, tgt, lens = CAMS[CAM]
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))

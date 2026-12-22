@@ -36,6 +36,7 @@ TRIM, ROOF, WOOD, LEAF, FLOWER = "cream", "blue", "timber", "green", "white"
 # 왼쪽 낮은 박공 예배당, 오른쪽 사각뿔 예배당, 그 뒤로 쌍탑, 더 뒤에 십자 날개(옆 박공 끝벽, 사진 1).
 # 가운데 몸체 (정면 박공, 뒤로 십자 교차부까지)
 FLOWER_P = 0.64                          # 화단 꽃 밀도 (블록 수 맞춤에 쓰는 손잡이)
+WIN_HOOD = True                           # 창 위 눈썹돌
 G = 48                                   # 앞 정원 깊이 (2026-12-22 사용자: 정원을 앞으로, 건물은 뒤로)
 MX0, MX1, MY0, MY1, M_TOP = 32, 77, 1 + G, 101 + G, 32
 # 십자 날개 (용마루 x 방향, 바깥 끝 박공)
@@ -107,6 +108,8 @@ def walls(s, segs, L0, top, tag, wins=(), quoins=(), band=(), door=None, arcade=
     """한 겹 벽. wins = [(axis, a, b0, w, l0, l1)] axis 'x' = x 방향 벽(y=b0, x=a..a+w-1), 'y' = y 방향 벽(x=b0, y=a..).
     창: 아래 크림 창턱, 옆 크림 틀, 위 크림 아치 (w=2 → arch 1x4, w=4 → arch6).
     quoins = 크림 모서리 칸 (짝수 단). band = 크림 돌림띠 단. door = (axis, a, b0, w, top) 검은 나무 문."""
+    xs_ = [x for x, _ in segs]; ys_ = [y for _, y in segs]
+    midx, midy = (min(xs_) + max(xs_)) / 2, (min(ys_) + max(ys_)) / 2
     for L in range(L0, top + 1):
         cells = set(segs)
         for ax, a, b0, w, l0, l1 in wins:
@@ -114,14 +117,21 @@ def walls(s, segs, L0, top, tag, wins=(), quoins=(), band=(), door=None, arcade=
             jb = {(a - 1, b0), (a + w, b0)} if ax == 'x' else {(b0, a - 1), (b0, a + w)}
             sx, sy = (a - 1, b0) if ax == 'x' else (b0, a - 1)
             r = 90 if ax == 'x' else 0
+            # 바깥쪽으로 1칸 내민 창턱·눈썹돌 (벽 칸 + 바깥 칸 2칸 폭 블록)
+            o = (-1 if b0 < midy else 1) if ax == 'x' else (-1 if b0 < midx else 1)
+            px, py = (sx, min(b0, b0 + o)) if ax == 'x' else (min(b0, b0 + o), sy)
+            ln = '2x6' if w == 4 else '2x4'
             if L == l0 - 1:
-                s.put('1x6' if w == 4 else '1x4', sx, sy, L, r, TRIM, tag + "_win")
+                if not s.put(ln, px, py, L, r, TRIM, tag + "_win"):
+                    s.put('1x6' if w == 4 else '1x4', sx, sy, L, r, TRIM, tag + "_win")
             if l0 <= L <= l1:
                 cells -= op
-                for (x, y) in jb & cells:
-                    s.put('1x1', x, y, L, 0, TRIM, tag + "_win")
+                for (x, y) in jb & cells:          # 창 옆 = 작은 둥근 기둥 (로마네스크 창틀)
+                    s.put('column', x, y, L, 0, TRIM, tag + "_win")
             if L == l1 + 1:
                 s.put('arch6' if w == 4 else 'arch', sx, sy, L, r, TRIM, tag + "_win")
+            if L == l1 + 2 and WIN_HOOD:
+                s.put(ln, px, py, L, r, TRIM, tag + "_win")
         if door:
             ax, a, b0, w, dtop = door
             op = {(a + i, b0) for i in range(w)} if ax == 'x' else {(b0, a + i) for i in range(w)}
@@ -188,7 +198,7 @@ def hip_roof(s, x0, y0, x1, y1, L0, tag, per=1, ov=1, finial=False):
     return L
 
 
-def gable_roof(s, x0, x1, y0, y1, L0, gables, tag, ov=1):
+def gable_roof(s, x0, x1, y0, y1, L0, gables, tag, ov=1, pre=None):
     """맞배지붕: 용마루 y 방향, 한 단에 1칸씩 (약 50°), 처마 ov 칸 돌출. 박공벽은 한 겹."""
     L = L0; k = 0
     while True:
@@ -200,6 +210,8 @@ def gable_roof(s, x0, x1, y0, y1, L0, gables, tag, ov=1):
             for xx, rt in ((xl, 270), (xr, 90)):
                 if rq.random() < 0.04 or not s.put('slope', xx, y, L, rt, ROOF, tag + "_roof"):
                     s.put('slope12', xx, y, L, rt, ROOF, tag + "_roof"); s.put('slope12', xx, y + 1, L, rt, ROOF, tag + "_roof")
+        if pre:
+            pre(L)
         gab = set()
         if 'f' in gables:
             gab |= line_x(max(xl + 2, x0), min(xr - 1, x1), y0)
@@ -276,6 +288,34 @@ def gallery(s, cells_fn, a0, a1, L0, L1, tag):
     return holes, piers, arches
 
 
+ROSE_C, ROSE_R = 40, 7.2       # 정면 박공 장미창: 중심 단, 반지름(칸)
+
+
+def rose_window(s, cx, y, L):
+    """정면 박공의 둥근 장미창 (벽 한 겹 안). 크림 테두리·바퀴살 8갈래·꽃심, 안쪽 짙은 유리(슬레이트) + 꽃잎 띠 유리."""
+    import math
+    for x in range(int(cx - ROSE_R - 1), int(cx + ROSE_R + 2)):
+        dx, dz = x + 0.5 - cx, (L - ROSE_C) * 1.2
+        d = math.hypot(dx, dz)
+        if d > ROSE_R:
+            continue
+        a = math.degrees(math.atan2(dz, dx)) % 360
+        ang = a % 45
+        if d > ROSE_R - 1.2:
+            c = TRIM
+        elif d < 1.3:
+            c = "butter"
+        elif d < 2.4:
+            c = TRIM
+        elif min(ang, 45 - ang) * math.pi / 180 * d < 0.6:
+            c = TRIM
+        elif d > ROSE_R - 2.5:
+            c = "glass"
+        else:
+            c = ROOF
+        s.put('1x1', x, y, L, 0, c, "main_front_rose")
+
+
 def build_tower(s, x0, tag):
     y0 = TY0
     x1, y1 = x0 + TW - 1, y0 + TW - 1
@@ -300,7 +340,7 @@ def build_church(s):
     wins = [('x', m - 5, MY0, 4, 4, 12), ('x', m - 1, MY0, 2, 3, 13) if False else ('x', m + 1, MY0, 4, 4, 12),
             ('x', MX0 + 5, MY0, 2, 4, 12), ('x', MX1 - 6, MY0, 2, 4, 12),
             ('x', m - 1, MY0, 2, 16, 22), ('x', MX0 + 5, MY0, 2, 16, 22), ('x', MX1 - 6, MY0, 2, 16, 22),
-            ('x', m - 1, MY0, 2, 40, 44)]
+            ]
     wins = [w for w in wins if w]
     # 정면 위 작은 기둥 회랑 (26~29단)
     holes, piers, arches = gallery(s, lambda i: (i, MY0), MX0, MX1, 26, 29, "main_front")
@@ -320,7 +360,7 @@ def build_church(s):
               arcade=(M_TOP - 1,), quoins={(MX0, MY0), (MX1, MY0), (MX0, MY1), (MX1, MY1)}, last=M_TOP)
         if L == M_TOP:
             pass
-    gable_roof(s, MX0, MX1, MY0, MY1, M_TOP + 1, "fb", "main")
+    gable_roof(s, MX0, MX1, MY0, MY1, M_TOP + 1, "fb", "main", pre=lambda L: rose_window(s, m + 1, MY0, L))
     # 십자 날개 (몸체 양옆, 바깥 끝 박공 + 창 2단 + 아치 띠)
     for side in ('l', 'r'):
         xo, xi = (WX0, MX0 - 1) if side == 'l' else (WX1, MX1 + 1)

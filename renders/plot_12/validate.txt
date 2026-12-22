@@ -5,7 +5,7 @@ PASS  old: 부지 격자 110x150 안에 있음
 PASS  old: 격자 겹침·형식 오류 0개                     
 PASS  old: 떠 있는 블록 0개 (초기 구조 안정)              
 PASS  old: supported_by 필드가 계산값과 일치           
-INFO  old: 위험 블록 비율                           7464/14603 = 51.1%
+INFO  old: 위험 블록 비율                           7425/14603 = 50.8%
 PASS  old: 무너뜨리지 않고 끝까지 해체하는 순서 존재            
 PASS  new_A: footprint = plot.json footprint  [110, 150] vs [110, 150]
 PASS  new_A: brick_count = steps 수            14603 vs 14603
