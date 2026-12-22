@@ -2,7 +2,7 @@
 
 가정 조합(코디네이터 추천, 사용자 확정 전): 부지 1 마구간, 2 목공소, 4 잡화점, 11 풍차, 12 교회.
 12곳 배치(layout.py)는 그대로 둔다. town.py 는 TDT_LAYOUT=layout_5 일 때 이 파일을 읽는다.
-부지 번호·블록 수·격자 크기·정면은 기존 부지 데이터 그대로 (위치만 새로).
+부지 번호·격자 크기·정면은 기존 그대로. 블록 수는 2026-12-22 새 곡선 (메인 약 2시간): 1168, 3000, 5200, 7200, 10800.
 """
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ DECOR_BRIDGE = True
 
 PLOTS = [
     dict(n=1,  ring=1, name="마구간",         blocks=1168,  cells=(42, 38),   c=(-7.6, -21.0),  facing=90,  tool=None),
-    dict(n=2,  ring=1, name="장작 헛간·목공소", blocks=1952,  cells=(54, 46),   c=(8.35, -21.0),  facing=270, tool="lever"),
-    dict(n=4,  ring=1, name="잡화점",         blocks=3892,  cells=(72, 62),   c=(15.9, -7.15),  facing=270, tool="mallet"),
-    dict(n=11, ring=2, name="풍차",           blocks=3892,  cells=(60, 60),   c=(-14.0, 26.0),  facing=90,  tool=None),
-    dict(n=12, ring=2, name="돌 교회·종탑",     blocks=14603, cells=(110, 150), c=(6.0, 37.0),    facing=180, tool=None),
+    dict(n=2,  ring=1, name="장작 헛간·목공소", blocks=3000,  cells=(54, 46),   c=(8.35, -21.0),  facing=270, tool="lever"),
+    dict(n=4,  ring=1, name="잡화점",         blocks=5200,  cells=(72, 62),   c=(15.9, -7.15),  facing=270, tool="mallet"),
+    dict(n=11, ring=2, name="풍차",           blocks=7200,  cells=(60, 60),   c=(-14.0, 26.0),  facing=90,  tool=None),
+    dict(n=12, ring=2, name="돌 교회·종탑",     blocks=10800, cells=(110, 150), c=(6.0, 37.0),    facing=180, tool=None),
 ]
 
 WALL1 = {"pts": [(-5.5, 52.5), (17.5, 52.5), (17.5, 23.0)], "gap": None, "height_m": 1.2}
