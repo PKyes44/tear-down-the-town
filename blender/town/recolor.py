@@ -34,7 +34,8 @@ SCHEMES = {
              roof={"white": "white", "red": "white"}, wall={"green:column": "white", "yellow": "cream"}),
     11: dict(accent="white", sub="timber", roof_c="timber", note="흰 회반죽 탑 + 검은 나무 갓",
              roof={"red": "timber"}, wall={"gray": "white", "white": "cream", "red": "timber", "brown": "timber"}),
-    12: dict(accent="gray", sub="timber", roof_c="blue", note="돌 교회 + 슬레이트 지붕", roof={"red": "blue"}, wall={"red": "timber"}),
+    # 2026-12-22: 부지 12 new_A 가 최종 색(쌍탑 사암 = pink·butter 섞음, 크림 트림, 슬레이트)을 직접 담음 → 바꾸지 않음.
+    12: dict(accent="pink", sub="butter", roof_c="blue", note="사암 쌍탑 교회 + 슬레이트 지붕 (데이터 색 그대로)", roof={}, wall={}),
 }
 
 
