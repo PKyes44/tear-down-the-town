@@ -25,8 +25,11 @@ func _run() -> void:
 	var d: Node = main.dismantle
 	var p: CharacterBody3D = main.player
 	var ws: Node = main.workshop
-	var f: BrickField = main.fields["plot_1"]
-	var rb: Node = main.rebuilds["plot_1"]
+	# 부지 고르기: TDT_PLOT=plot_2 godot --headless --script res://tests/test_loop.gd (기본 plot_1)
+	var key := OS.get_environment("TDT_PLOT") if OS.get_environment("TDT_PLOT") != "" else "plot_1"
+	print("부지 ", key)
+	var f: BrickField = main.fields[key]
+	var rb: Node = main.rebuilds[key]
 	var total: int = rb.steps.size()
 	check(rb.state == "ruin" and total == f.structure.blocks.size(), "시작: 폐허 %d블록, 설계안 A %d블록 (같은 구성)" % [f.structure.blocks.size(), total])
 	check(not rb.choose("A"), "폐허일 때 표지판: 재건 못 고름 (빈 터가 먼저)")
@@ -105,7 +108,10 @@ func _run() -> void:
 	var bal: Dictionary = d.bal
 	var carry := 4
 	var trips := ceili(float(total) / carry)
-	var walk := 2.0 * 15.3 / 4.0 + 1.5     # 마을 배치 기준 작업장 ↔ 마구간 15.3 m, 걸음 4 m/s, 넣기·줍기 1.5 s
+	# 작업장 입고함 ↔ 부지 표지판 수평 거리 (맵 실측), 걸음 4 m/s, 넣기·줍기 1.5 s
+	var dist := Vector2(ws.global_position.x - rb._sign_root.global_position.x, ws.global_position.z - rb._sign_root.global_position.z).length()
+	var walk := 2.0 * dist / 4.0 + 1.5
+	print("작업장 ↔ 표지판 %.1f m" % dist)
 	var t_pull := total * 0.6              # 조준·뽑기 블록당
 	var t_carry := trips * walk
 	var t_rest := tubs * (2.0 + 1.5) + presses * (2.5 + 1.5)  # 손동작 + 누르기 (대기는 운반과 겹침)

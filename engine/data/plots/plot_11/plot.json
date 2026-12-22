@@ -1,8 +1,62 @@
 {
  "plot": 11,
- "supply": {},
- "variants": [],
- "self_sufficient_A": null,
+ "supply": {
+  "1x1:barn_red": 51,
+  "1x1:gray": 36,
+  "1x1:green": 12,
+  "1x1:red": 11,
+  "1x1:timber": 321,
+  "1x1:white": 461,
+  "1x1:yellow": 5,
+  "1x2:barn_red": 76,
+  "1x2:cream": 2,
+  "1x2:gray": 50,
+  "1x2:red": 16,
+  "1x2:tile_dark": 32,
+  "1x2:timber": 168,
+  "1x2:white": 302,
+  "1x3:barn_red": 35,
+  "1x3:cream": 2,
+  "1x3:gray": 32,
+  "1x3:timber": 36,
+  "1x3:white": 185,
+  "1x4:barn_red": 138,
+  "1x4:gray": 26,
+  "1x4:timber": 91,
+  "1x4:white": 287,
+  "1x6:barn_red": 49,
+  "1x6:cream": 62,
+  "1x6:gray": 38,
+  "1x6:timber": 96,
+  "1x6:white": 86,
+  "2x2:barn_red": 94,
+  "2x2:gray": 16,
+  "2x2:red": 1,
+  "2x2:white": 15,
+  "2x3:gray": 1,
+  "2x3:timber": 4,
+  "2x3:white": 6,
+  "2x3:yellow": 1,
+  "2x4:gray": 1,
+  "2x4:red": 5,
+  "2x4:tile_dark": 14,
+  "2x4:timber": 3,
+  "2x4:white": 28,
+  "2x6:gray": 6,
+  "2x6:timber": 2,
+  "2x6:white": 16,
+  "arch6:timber": 3,
+  "column:white": 1,
+  "slope12:red": 1,
+  "slope12:tile_dark": 1,
+  "slope:red": 277,
+  "slope:tile_dark": 598,
+  "slope:timber": 92
+ },
+ "variants": [
+  "A"
+ ],
+ "self_sufficient_A": true,
  "ring": 3,
  "name": "풍차",
  "target_blocks": 3892,
@@ -30,19 +84,19 @@
  "opens_path_to": [],
  "cam_before_after": {
   "pos": [
-   -18.43,
-   36.48,
-   6.89
+   -19.0,
+   10.5,
+   9.3
   ],
   "rot": [
-   78.86,
+   85.05,
    0.0,
-   -241.19
+   41.84
   ],
   "target": [
    -34.4,
    27.7,
-   3.3
+   7.3
   ],
   "fov": 50
  }

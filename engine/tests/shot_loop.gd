@@ -33,7 +33,7 @@ func _run() -> void:
 	p.set_physics_process(false)
 	var sign: Vector3 = rb._sign_root.global_position
 	var c: Vector3 = f.global_transform * f.structure_center()
-	p.global_position = sign + Vector3(-3.0, 0.05, 4.0)
+	p.global_position = sign + f.global_basis * Vector3(-3.0, 0.05, 4.0)
 	face(p, c + Vector3(0, 1.0, 0))
 	await snap(out, "loop_1_ruin_sign")
 	var order: Dictionary = f.structure.duplicate_structure().safe_order()
@@ -43,7 +43,7 @@ func _run() -> void:
 		f.hide_block(id)
 	await process_frame
 	await process_frame
-	p.global_position = sign + Vector3(0.4, 0.05, 1.8)
+	p.global_position = sign + f.global_basis * Vector3(0.4, 0.05, 1.8)
 	face(p, sign + Vector3(0, 1.2, 0))
 	await snap(out, "loop_2_empty_sign_red")
 	ws.receive(got)
@@ -59,12 +59,12 @@ func _run() -> void:
 		rb.place(rb.frontier.keys()[0])
 		n += 1
 	rb.refresh_ghost_colors()
-	p.global_position = sign + Vector3(-2.5, 0.05, 2.2)
+	p.global_position = sign + f.global_basis * Vector3(-2.5, 0.05, 2.2)
 	face(p, c + Vector3(0, 0.6, 0))
 	await snap(out, "loop_4_build_ghosts")
 	while not rb.frontier.is_empty():
 		rb.place(rb.frontier.keys()[0])
-	p.global_position = sign + Vector3(-5.0, 0.05, 6.5)
+	p.global_position = sign + f.global_basis * Vector3(-5.0, 0.05, 6.5)
 	face(p, c + Vector3(0, 1.4, 0))
 	await snap(out, "loop_5_done")
 	quit()

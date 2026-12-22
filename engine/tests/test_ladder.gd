@@ -28,6 +28,7 @@ func face(p: CharacterBody3D, target: Vector3) -> void:
 
 func _run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.town_path = "res://data/town_mvp.json"  # 고정 좌표 테스트 = 소형 맵
 	root.add_child(main)
 	await physics_frame
 	await physics_frame

@@ -1,0 +1,55 @@
+{
+ "_note": "tools/export_town_engine.py 가 layout_5.py 에서 생성. 평지 프로토타입 (언덕·강 없음).",
+ "ground_size_m": [
+  120.0,
+  120.0
+ ],
+ "player_spawn_m": [
+  0.0,
+  0.05,
+  40.0
+ ],
+ "workshop_m": [
+  0.0,
+  0.0,
+  6.0
+ ],
+ "fields": [
+  {
+   "id": "plot_1",
+   "name": "마구간",
+   "data": "res://data/plots/plot_1/old.json",
+   "origin_m": [
+    -3.99,
+    0.0,
+    24.99
+   ],
+   "rot_y_deg": 90,
+   "aged": true
+  },
+  {
+   "id": "plot_2",
+   "name": "장작 헛간·목공소",
+   "data": "res://data/plots/plot_2/old.json",
+   "origin_m": [
+    3.98,
+    0.0,
+    15.87
+   ],
+   "rot_y_deg": 270,
+   "aged": true
+  },
+  {
+   "id": "plot_11",
+   "name": "풍차",
+   "data": "res://data/plots/plot_11/old.json",
+   "origin_m": [
+    -8.3,
+    0.0,
+    -20.3
+   ],
+   "rot_y_deg": 90,
+   "aged": true
+  }
+ ]
+}

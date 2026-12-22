@@ -1,8 +1,10 @@
 extends Node3D
 ## MVP 맵: 환경(따뜻한 오후 햇빛 + 하늘색 앰비언트), 지면, 블록 필드(부지 폐허·잔해), 플레이어, HUD.
-## 배치는 data/town_mvp.json. 데이터 원본은 export/ (tools/sync_engine.py 로 복사).
+## 배치는 data/town_5.json (5곳 마을). 데이터 원본은 export/ (tools/sync_engine.py 로 복사).
 
-const TOWN := "res://data/town_mvp.json"
+## 맵: 5곳 마을 (tools/export_town_engine.py, 평지). 예전 소형 맵은 data/town_mvp.json
+const TOWN := "res://data/town_5.json"
+var town_path := TOWN  ## 테스트가 add_child 전에 바꿀 수 있다 (소형 맵 town_mvp 고정 좌표 테스트)
 
 var fields := {}   ## id -> BrickField
 @onready var player: CharacterBody3D = $Player
@@ -19,7 +21,7 @@ var rebuilds := {}  ## 부지 id -> 표지판·재건 (scripts/rebuild.gd)
 
 
 func _ready() -> void:
-	var town: Dictionary = _load_json(TOWN)
+	var town: Dictionary = _load_json(town_path)
 	_build_environment()
 	_build_ground(town["ground_size_m"])
 	for f in town["fields"]:
@@ -27,6 +29,7 @@ func _ready() -> void:
 		field.name = f["id"]
 		var o: Array = f["origin_m"]
 		field.position = Vector3(o[0], o[1], o[2])
+		field.rotation.y = deg_to_rad(float(f.get("rot_y_deg", 0.0)))
 		add_child(field)
 		var data: Dictionary = _load_json(f["data"])
 		field.build(f["id"], data["blocks"], f.get("aged", false))
@@ -84,6 +87,7 @@ func _ready() -> void:
 		rb.name = "Rebuild_" + String(f["id"])
 		add_child(rb)
 		var np := (f["data"] as String).get_base_dir().path_join("new_A.json")
+		rb.plot_name = f.get("name", "부지")
 		rb.setup(f["id"], fields[f["id"]], np, debris, workshop, player, sfx)
 		workshop.changed.connect(rb.refresh_ghost_colors)
 		rebuilds[f["id"]] = rb

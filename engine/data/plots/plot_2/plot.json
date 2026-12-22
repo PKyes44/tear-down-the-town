@@ -1,8 +1,37 @@
 {
  "plot": 2,
- "supply": {},
- "variants": [],
- "self_sufficient_A": null,
+ "supply": {
+  "1x1:cream": 56,
+  "1x1:gray": 3,
+  "1x1:green": 12,
+  "1x1:timber": 42,
+  "1x1:white": 8,
+  "1x2:cream": 63,
+  "1x2:gray": 1,
+  "1x2:timber": 43,
+  "1x3:cream": 106,
+  "1x3:gray": 6,
+  "1x3:timber": 8,
+  "1x4:cream": 89,
+  "1x4:gray": 9,
+  "1x4:green": 4,
+  "1x4:timber": 17,
+  "1x6:brown": 35,
+  "1x6:cream": 263,
+  "1x6:gray": 44,
+  "1x6:timber": 69,
+  "2x2:timber": 2,
+  "2x4:gray": 84,
+  "2x6:timber": 8,
+  "arch6:timber": 1,
+  "arch:timber": 20,
+  "column:timber": 8,
+  "slope:tile_dark": 951
+ },
+ "variants": [
+  "A"
+ ],
+ "self_sufficient_A": true,
  "ring": 1,
  "name": "장작 헛간·목공소",
  "target_blocks": 1952,
@@ -30,19 +59,19 @@
  "opens_path_to": [],
  "cam_before_after": {
   "pos": [
-   -6.42,
-   -29.13,
-   5.17
+   -11.15,
+   -31.73,
+   7.2
   ],
   "rot": [
-   79.35,
+   80.81,
    0.0,
-   -61.19
+   -61.18
   ],
   "target": [
    8.35,
    -21.0,
-   2.0
+   3.6
   ],
   "fov": 50
  }

@@ -39,6 +39,8 @@ var _sign_label: Label3D
 var _sign_root: Node3D
 var _hud: Label
 static var sign_bodies := {}        ## 표지판 몸 RID -> 이 노드
+static var all: Array = []          ## 모든 부지 (HUD 는 플레이어에게 가장 가까운 부지 하나만)
+var plot_name := "부지"
 
 
 func setup(key: String, field: BrickField, new_path: String, pile: DebrisPile, ws: Node, p: CharacterBody3D, fx: Node) -> void:
@@ -318,7 +320,7 @@ func _build_sign() -> void:
 	_sign_root = Node3D.new()
 	_sign_root.name = "Sign_" + plot_key
 	add_child(_sign_root)
-	_sign_root.global_position = old_field.global_transform * local
+	_sign_root.global_transform = Transform3D(old_field.global_basis, old_field.global_transform * local)
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.42, 0.29, 0.18)
 	wood.roughness = 0.9
@@ -437,13 +439,14 @@ func _refresh_hud() -> void:
 		return
 	_hud_t = 0.2
 	_refresh_sign()
+	_hud.visible = _is_nearest()
 	match state:
 		"ruin":
-			_hud.text = "마구간 철거  %d / %d" % [steps.size() - ruin_left(), steps.size()]
+			_hud.text = "%s 철거  %d / %d" % [plot_name, steps.size() - ruin_left(), steps.size()]
 		"empty":
-			_hud.text = "빈 터: 표지판을 눌러 설계안 A 선택"
+			_hud.text = "%s 빈 터: 표지판을 눌러 설계안 A 선택" % plot_name
 		"build":
-			var t := "재건  %d / %d" % [placed.size(), steps.size()]
+			var t := "%s 재건  %d / %d" % [plot_name, placed.size(), steps.size()]
 			if aim_ghost >= 0:
 				var b: Dictionary = steps[aim_ghost]
 				var k := "%s:%s" % [b["type"], b["color"]]
@@ -456,8 +459,28 @@ func _refresh_hud() -> void:
 				t += "\n부족 %d개 → 작업장에서 손질 중인 블록" % short
 			_hud.text = t
 		"done":
-			_hud.text = "마구간 완성  +2 SP"
+			_hud.text = "%s 완성  +2 SP" % plot_name
+
+
+func _is_nearest() -> bool:
+	if player == null or _sign_root == null:
+		return true
+	var best: Node = null
+	var bd := INF
+	for r in all:
+		if not is_instance_valid(r) or r._sign_root == null:
+			continue
+		var dd: float = r._sign_root.global_position.distance_squared_to(player.global_position)
+		if dd < bd:
+			bd = dd
+			best = r
+	return best == self
+
+
+func _enter_tree() -> void:
+	all.append(self)
 
 
 func _exit_tree() -> void:
+	all.erase(self)
 	sign_bodies.erase(_sign_body)
