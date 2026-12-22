@@ -1,6 +1,7 @@
 """부지 전/후 비교 렌더: old.json(폐허) 과 new_A.json(재건) 을 plot.json 의 같은 카메라로 찍는다.
 
   blender -b --python blender/plots/render_compare.py -- <plot_n> <out_dir> [samples] [old|new|both]
+  환경변수: TDT_CAM 로컬 카메라, TDT_SUN 해 방위(도), TDT_MAXL 이 단까지만(층별 단면), TDT_SUFFIX 파일 이름 뒤
   -> <out_dir>/before.png, after_A.png (768px, Cycles CPU)
 
 재질 = blender/lib/look.py (2026-12-18 사용자 OK 매끈한 매트 칠). 폐허는 ruin=1 + 채도↓·때·이끼 (view_plot.aged_rgba).
@@ -27,6 +28,7 @@ from aging import moss_amount  # noqa: E402
 import view_plot  # noqa: E402
 
 RUIN_DESAT = 0.35
+MAXL = int(os.environ.get("TDT_MAXL", "999"))
 SUFFIX = os.environ.get("TDT_SUFFIX", "")
 
 
@@ -84,7 +86,7 @@ def scene(plot, ruin):
     sun.data.energy = 3.4
     sun.data.color = (1.0, 0.86, 0.68)
     sun.data.angle = 0.1
-    sun.rotation_euler = (math.radians(52), 0, math.radians(-120))
+    sun.rotation_euler = (math.radians(52), 0, math.radians(float(os.environ.get("TDT_SUN", "-120"))))
     coll.objects.link(sun)
     w = sc.world or bpy.data.worlds.new("w")
     sc.world = w
@@ -99,7 +101,7 @@ def bricks(blocks, ruin, coll):
     bb = BrickBatch()
     rnd = random.Random(1)
     top = max(b.layer for b in blocks)
-    for b in blocks:
+    for b in (b for b in blocks if b.layer <= MAXL):
         xs = [c[0] for c in b.cells()]; ys = [c[1] for c in b.cells()]
         cx, cy = (min(xs) + max(xs) + 1) / 2 * GX, (min(ys) + max(ys) + 1) / 2 * GX
         cz = (b.layer + 0.5) * GZ
