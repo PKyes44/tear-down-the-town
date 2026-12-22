@@ -1,0 +1,22 @@
+INFO  old: 블록 수                               3892
+PASS  old: 팔레트 밖 색 0개                         
+PASS  old: 상태값 유효                             
+PASS  old: 부지 격자 72x62 안에 있음                  
+PASS  old: 격자 겹침·형식 오류 0개                     
+PASS  old: 떠 있는 블록 0개 (초기 구조 안정)              
+PASS  old: supported_by 필드가 계산값과 일치           
+INFO  old: 위험 블록 비율                           2275/3892 = 58.5%
+PASS  old: 무너뜨리지 않고 끝까지 해체하는 순서 존재            
+PASS  new_A: footprint = plot.json footprint  [72, 62] vs [72, 62]
+PASS  new_A: brick_count = steps 수            3892 vs 3892
+PASS  new_A: steps 의 i 가 0부터 연속               
+PASS  new_A: demand = steps 집계                
+PASS  new_A: 팔레트 밖 색 0개                       
+PASS  new_A: 상태값 유효                           
+PASS  new_A: 부지 격자 72x62 안에 있음                
+PASS  new_A: 격자 겹침·형식 오류 0개                   
+PASS  new_A: steps 순서대로 쌓을 때 매 단계 지지 성립       
+PASS  old 블록 구성 = new_A 수요 (자급)               
+PASS  plot.json supply = old 집계               
+
+실패 0개

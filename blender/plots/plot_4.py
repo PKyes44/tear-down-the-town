@@ -407,7 +407,36 @@ def main():
     pj = json.loads((out / "plot.json").read_text(encoding="utf-8"))
     pj.update({"supply": dict(sorted(supply.items())), "variants": ["A"], "self_sufficient_A": True})
     save_json(out / "plot.json", pj)
-    plist = parts_lib.split(old.blocks.values(), (X0, Y0, X1, Y1), WALL, (X1 + 2, X1 + 3, X1 + 4, X1 + 5))
+    plist = parts_lib.split(old.blocks.values(), (X0, Y0 - 1, X1, Y1), WALL, ())
+    # 용마루가 x 방향이라 박공은 양 옆 (parts.py 는 y 방향 용마루 기준): 지붕 위 박공벽 블록을 옮긴다
+    gl = {"id": "gable_l", "name": "왼쪽 박공", "sp": 1, "blocks": []}
+    gr = {"id": "gable_r", "name": "오른쪽 박공", "sp": 1, "blocks": []}
+    for pt in plist:
+        if pt["id"] in ("roof_l", "roof_r", "gable_f", "gable_b"):
+            keep = []
+            for i in pt["blocks"]:
+                b = old.blocks[i]
+                xs = [c[0] for c in b.cells()]
+                if b.layer > WALL and not b.type.startswith("slope") and (max(xs) <= X0 or min(xs) >= X1) and Y0 - 1 <= b.pos[1] <= Y1:
+                    (gl if max(xs) <= X0 else gr)["blocks"].append(i)
+                else:
+                    keep.append(i)
+            pt["blocks"] = keep
+    ch = {"id": "chimney", "name": "굴뚝", "sp": 1, "blocks": []}   # 박공 바깥 굴뚝 (서 있는 것만)
+    cy0 = (Y0 + D // 2 - 2)
+    for pt in plist:
+        if pt["id"] in ("fence", "yard"):
+            keep = []
+            for i in pt["blocks"]:
+                b = old.blocks[i]
+                xs = [c[0] for c in b.cells()]
+                standing = b.layer > 0 and cy0 <= b.pos[1] <= cy0 + 3 and (max(xs) < X0 or min(xs) > X1) and b.type in ("2x4", "1x4", "column")
+                (ch["blocks"] if standing or (b.layer == 0 and b.color == STONE and b.type in ("2x4", "1x4") and cy0 <= b.pos[1] <= cy0 + 3 and (max(xs) < X0 or min(xs) > X1)) else keep).append(i)
+            pt["blocks"] = keep
+    plist = [pt for pt in plist if pt["blocks"]]
+    plist[2:2] = [g for g in (gl, gr, ch) if g["blocks"]]
+    for pt in plist:
+        pt["blocks"].sort()
     save_json(out / "parts.json", {"plot": PLOT, "parts": plist})
     print("부위: " + ", ".join(f"{p['name']} {len(p['blocks'])}" for p in plist))
 

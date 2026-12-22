@@ -33,6 +33,7 @@ import os  # noqa: E402
 # 색 시안용 (데이터는 그대로): TDT_RECOLOR="cream=white,bottle=green"  /  TDT_BRIGHT=1 = 맑은 오후 조명
 RECOLOR = dict(kv.split("=") for kv in os.environ.get("TDT_RECOLOR", "").split(",") if "=" in kv)
 BRIGHT = os.environ.get("TDT_BRIGHT") == "1"
+MAXL = int(os.environ.get("TDT_MAXL", "999"))  # 층별 단면: 이 단까지만 그린다
 SAT = float(os.environ.get("TDT_SAT", "1"))  # 팔레트 채도 올리기 시안 (1 = 그대로)
 rnd = random.Random(7)
 d = ROOT / "export" / "plots" / f"plot_{PLOT}"
@@ -70,6 +71,7 @@ else:
     blocks = [Block(s["i"], s["type"], s["color"], tuple(s["pos"]), s["rot"])
               for s in json.loads((d / f"{KIND}.json").read_text(encoding="utf-8"))["steps"]]
 top = max(b.layer for b in blocks)
+blocks = [b for b in blocks if b.layer <= MAXL]
 bb = BrickBatch()
 for b in blocks:
     xs = [c[0] for c in b.cells()]; ys = [c[1] for c in b.cells()]
