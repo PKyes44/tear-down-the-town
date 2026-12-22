@@ -2,6 +2,8 @@
 
   python -I blender/plots/plot_4.py           -> export/plots/plot_4/{old,new_A,plot,parts}.json
   python -I blender/plots/plot_4.py --dry     -> 숫자만 출력 (export 안 함)
+  python -I blender/plots/plot_4.py --photo <폴더>  -> 시안: 창 유리 + 짙은 지붕(slate_dark). <폴더>/plot_4 에만 쓴다.
+      CLAUDE.md 6장(유리는 부지 10부터, 색 목록)과 달라서 사용자 결정 전에는 export/ 에 쓰지 않는다.
 
 순수 Python (bpy 불필요). 시드 고정. 로컬 좌표: 정면(길) = -y.
 이전 잡화점 생성기·데이터는 브랜치 claude/plot-4-general-store 에 보관.
@@ -38,7 +40,8 @@ MID = 52                                # 박공 가운데 왼쪽 칸 (대칭축
 DORM = (17, 27)                         # 처마를 뚫는 창 벽 x 범위
 AGING_SEED = 44
 
-SLATE, TRIM, DARK = "blue", "brown", "timber"
+PHOTO = "--photo" in sys.argv            # 시안 스위치 (기본 꺼짐)
+SLATE, TRIM, DARK = "slate_dark" if PHOTO else "blue", "brown", "timber"
 STONES = [("cream", 42), ("gray", 24), ("thatch", 16), ("butter", 13), ("pink", 5)]   # 꿀빛 막돌: 블록마다 섞음
 LEAF = [("green", 70), ("bottle", 30)]
 PAVE = [("gray", 65), ("cream", 35)]
@@ -254,7 +257,7 @@ def chimney(s):
         if L == CH_TOP:
             s.fill(rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1), L, DARK, FLAT_OPTS)
             continue
-        s.fill(ring, L, STONES, LONG_OPTS, mix=L % 2 == 0)
+        s.fill(ring, L, STONES, LONG_OPTS, mix=L % (4 if PHOTO else 2) == 0)
 
 
 def dormer(s, back):
@@ -292,6 +295,20 @@ def dormer_top(s, back):
         s.put("2x3", x, y - 3 if back else y + 1, 26, 0, SLATE)
 
 
+def glaze(s, void):
+    """창과 문의 빈칸에 유리 블록. 내민 창은 앞면과 옆면에 넣고 그 뒤 벽 구멍은 비워 둔다."""
+    x0, x1, yf = BAY
+    cells = {q for q in void if not (q[1] == GY0 and q[2] <= 12)}
+    cells |= {(x, yf, L) for x in range(x0 + 1, x1) for L in range(2, 12)}
+    cells |= {(x, yf + 1, L) for x in (x0, x1) for L in range(2, 12)}
+    for L in sorted({q[2] for q in cells}):
+        layer = {(x, y) for x, y, k in cells if k == L}
+        for part, sel in (("bay", lambda x, y: y in (yf, yf + 1)), ("gable_f", lambda x, y: y == GY0), ("wall_f", lambda x, y: y == LY0),
+                          ("wall_r", lambda x, y: x == GX1), ("wall_l", lambda x, y: x in (LX0, GX0)), ("wall_b", lambda x, y: True)):
+            s.cur = part
+            s.fill({q for q in layer if sel(*q)}, L, "glass", [("1x4", 90), ("1x2", 90), ("1x2", 0), ("1x1", 0)])
+
+
 def house(target=None):
     s = Builder()
     void = set()                                      # 비울 칸 (창·문)
@@ -322,12 +339,17 @@ def house(target=None):
     lintel(s, 44, 61, GY1, 12, TRIM)
     void |= {(x, GY1, L) for x in range(44, 62) for L in range(2, 12)}
     s.cur = "wall_r"
+    # 시안은 유리에 쓸 블록을 내려고 옆 창 수를 줄인다 (총 3,892 유지)
     for a in (22, 33, 44):
-        void |= window(s, "y", GX1, a, 5, 10)
-        void |= window(s, "y", GX1, a, 14, 18)
-    void |= window(s, "y", GX0, 49, 5, 10)
+        if not PHOTO or a != 33:
+            void |= window(s, "y", GX1, a, 5, 10)
+        if not PHOTO or a == 33:
+            void |= window(s, "y", GX1, a, 14, 18)
+    if not PHOTO:
+        void |= window(s, "y", GX0, 49, 5, 10)
     s.cur = "wall_l"
-    void |= window(s, "y", LX0, 24, 5, 10)
+    if not PHOTO:
+        void |= window(s, "y", LX0, 24, 5, 10)
     void |= window(s, "y", LX0, 39, 5, 10)
     void |= window(s, "y", LX0, 24, 14, 18)
     void |= window(s, "y", LX0, 39, 14, 18)
@@ -364,10 +386,12 @@ def house(target=None):
             if L == WALL:                             # 처마 밑 나무 보
                 eave = {q for q in cells if q in lf | lb | gr or (q in gf | gb and (q[0] <= GX0 + 5 or q[0] >= GX1 - 5))}
                 s.fill(eave, L, TRIM, BIG_OPTS)
-            s.fill(cells, L, STONES, WALL_OPTS if name in ("wall_f",) else LONG_OPTS, mix=name == "wall_f" or L % 3 == 0)
+            s.fill(cells, L, STONES, WALL_OPTS if name == "wall_f" and not PHOTO else LONG_OPTS, mix=(L % 4 == 0 if PHOTO else name == "wall_f" or L % 3 == 0) and not (PHOTO and name in ("wall_b", "wall_r")))
 
     dormer_top(s, False)
     dormer_top(s, True)
+    if PHOTO:
+        glaze(s, void)
 
     # --- 박공 날개 지붕 (용마루 y 방향). 앞뒤 2칸 내밈, 끝 줄은 나무 박공널 ---
     k = 0
@@ -391,7 +415,7 @@ def house(target=None):
             cells = {(x, y) for x in range(xl + 2, xr) if (x, y, L) not in void}
             if L >= 31:                               # 꼭대기 나무 기둥
                 s.put("1x2", MID, y, L, 90, TRIM)
-            s.fill(cells, L, STONES, WALL_OPTS, mix=True)
+            s.fill(cells, L, STONES, LONG_OPTS if PHOTO and nm == "gable_b" else WALL_OPTS, mix=not (PHOTO and nm == "gable_b"))
         k += 1
     top_g = WALL + 1 + k
     s.cur = "roof_gr"
@@ -416,7 +440,7 @@ def house(target=None):
                 for x in range(xa, xb, 2):
                     s.put("slope", x, y, L, rot, SLATE)
         s.cur = "gable_l"
-        s.fill({(LX0, y) for y in range(yf + 2, yb)}, L, STONES, WALL_OPTS, mix=True)
+        s.fill({(LX0, y) for y in range(yf + 2, yb)}, L, STONES, LONG_OPTS if PHOTO else WALL_OPTS, mix=not PHOTO)
         k += 1
     top_l = WALL + 1 + k
     s.cur = "roof_lf"
@@ -432,7 +456,7 @@ def garden(s):
     """담쟁이, 판석 길, 둥근 화단, 풀숲."""
     s.cur = "ivy"
     r = random.Random(11)
-    IV = [("1x3", 90), ("1x2", 90), ("1x2", 90), ("1x1", 0)]
+    IV = [("1x4", 90), ("1x3", 90), ("1x2", 90)] + [("1x1", 0)] if PHOTO else [("1x3", 90), ("1x2", 90), ("1x2", 90), ("1x1", 0)]
 
     def ivy_h(x):                                     # 앞 박공 벽 담쟁이 높이 (사진: 창 왼쪽이 가장 높고 오른쪽은 낮다)
         if x <= 48:
@@ -652,6 +676,9 @@ PARTS = [("roof_gl", "박공 지붕 왼쪽"), ("roof_gr", "박공 지붕 오른�
 def main():
     dry = "--dry" in sys.argv
     out = ROOT / "export" / "plots" / f"plot_{PLOT}"
+    src = out / "plot.json"
+    if PHOTO:
+        out = Path(sys.argv[sys.argv.index("--photo") + 1]).resolve() / f"plot_{PLOT}"
     s, top = house(None if dry else TARGET)
     order = sorted(s.steps, key=lambda b: (b.layer, min(abs(b.pos[0] - GX0), abs(b.pos[0] - GX1), abs(b.pos[1] - GY0), abs(b.pos[1] - GY1)),
                                            b.pos[0], b.pos[1]))
@@ -676,7 +703,7 @@ def main():
     save_json(out / "new_A.json", {
         "plot": PLOT, "variant": "A", "footprint": [FW, FD], "brick_count": len(steps), "demand": dict(sorted(demand.items())),
         "steps": [{"i": b.id, "type": b.type, "color": b.color, "pos": list(b.pos), "rot": b.rot} for b in steps]})
-    pj = json.loads((out / "plot.json").read_text(encoding="utf-8"))
+    pj = json.loads(src.read_text(encoding="utf-8"))
     pj.update({"name": "2층 돌집", "supply": dict(sorted(supply.items())), "variants": ["A"], "self_sufficient_A": True,
                "target_blocks": TARGET, "cam_before_after": camera(pj)})
     save_json(out / "plot.json", pj)

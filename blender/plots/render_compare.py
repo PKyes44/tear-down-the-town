@@ -26,8 +26,11 @@ from grid import GRID_LAYER_M as GZ, GRID_X_M as GX, Block  # noqa: E402
 from look import brick_material  # noqa: E402
 from aging import moss_amount  # noqa: E402
 import view_plot  # noqa: E402
+from palette import BRICK_COLORS  # noqa: E402
 
 RUIN_DESAT = 0.35
+DATA = Path(os.environ.get("TDT_DATA", ROOT / "export" / "plots"))   # 시안 데이터 폴더
+BRICK_COLORS.update(kv.split("=") for kv in os.environ.get("TDT_COLORS", "").split(",") if kv)   # 시안 색 "이름=#HEX"
 MAXL = int(os.environ.get("TDT_MAXL", "999"))
 SUFFIX = os.environ.get("TDT_SUFFIX", "")
 
@@ -157,7 +160,7 @@ def main():
     n, out_dir = int(a[0]), Path(a[1])
     samples = int(a[2]) if len(a) > 2 else 64
     which = a[3] if len(a) > 3 else "both"
-    d = ROOT / "export" / "plots" / f"plot_{n}"
+    d = DATA / f"plot_{n}"
     plot = json.loads((d / "plot.json").read_text(encoding="utf-8"))
     out_dir.mkdir(parents=True, exist_ok=True)
     if which in ("old", "both"):
