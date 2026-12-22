@@ -11,11 +11,9 @@ bpy 없이 import 된다. 부지 스레드는 new_A.json 을 만들 때 이 표�
 SCHEMES = {
     # v6 (2026-12-20 사용자: 영국 시골 마을 레퍼런스에 맞게, 일관된 색). 지붕은 거의 다 기와,
     # 벽은 크림·흰 회반죽·분홍·버터·붉은 벽돌·목골조 중에서. 견본 design/personal_colors.png.
-    1:  dict(accent="barn_red", sub="cream", roof_c="red", note="붉은 벽돌 + 크림 창틀, 기와",
-             roof={"brown": "red"}, wall={"red": "barn_red", "white": "cream"}),
-    2:  dict(accent="cream", sub="timber", roof_c="tile_dark", note="크림 회반죽 목골조, 묵은 기와",
-             roof={"red": "tile_dark"}, wall={"brown": "cream", "brown:column": "timber", "brown:1x1": "timber",
-                                              "yellow": "timber", "white": "cream"}),
+    # 2026-12-22: 부지 1·2·11 new_A 는 최종 색을 직접 담음 (부지 스레드 export) → 바꾸지 않음. 예전 매핑은 git 기록.
+    1:  dict(accent="barn_red", sub="cream", roof_c="red", note="붉은 벽돌 + 크림 창틀, 기와 (데이터 색 그대로)", roof={}, wall={}),
+    2:  dict(accent="cream", sub="timber", roof_c="tile_dark", note="크림 회반죽 목골조, 묵은 기와 (데이터 색 그대로)", roof={}, wall={}),
     3:  dict(accent="butter", sub="timber", roof_c="thatch", note="버터색 회반죽 + 검은 나무, 초가 지붕",
              roof={"red": "thatch", "white": "thatch"}, wall={"white": "butter", "gray": "cream", "brown": "timber"}),
     # 2026-12-22: 부지 4 new_A 가 최종 색(흰 회반죽 + bottle + 기와)을 직접 담음 (사용자 OK) → 바꾸지 않음.
@@ -32,9 +30,9 @@ SCHEMES = {
              roof={"red": "tile_dark"}, wall={"yellow": "barn_red", "white": "cream"}),
     10: dict(accent="white", sub="glass", roof_c="glass", note="흰 칠 철틀 + 유리",
              roof={"white": "white", "red": "white"}, wall={"green:column": "white", "yellow": "cream"}),
-    11: dict(accent="white", sub="timber", roof_c="timber", note="흰 회반죽 탑 + 검은 나무 갓",
-             roof={"red": "timber"}, wall={"gray": "white", "white": "cream", "red": "timber", "brown": "timber"}),
-    12: dict(accent="gray", sub="timber", roof_c="blue", note="돌 교회 + 슬레이트 지붕", roof={"red": "blue"}, wall={"red": "timber"}),
+    11: dict(accent="white", sub="timber", roof_c="tile_dark", note="흰 회반죽 + 목골조 풍차 (데이터 색 그대로)", roof={}, wall={}),
+    # 2026-12-22: 부지 12 new_A 가 최종 색(쌍탑 사암 = pink·butter 섞음, 크림 트림, 슬레이트)을 직접 담음 → 바꾸지 않음.
+    12: dict(accent="pink", sub="butter", roof_c="blue", note="사암 쌍탑 교회 + 슬레이트 지붕 (데이터 색 그대로)", roof={}, wall={}),
 }
 
 
