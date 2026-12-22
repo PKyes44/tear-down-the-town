@@ -12,7 +12,11 @@ uniform float ruin_radius = 7.5;
 uniform float ruin_amount : hint_range(0.0, 1.0) = 1.0;
 uniform float ruin_desat = 0.35;
 
+uniform vec3 road : source_color = vec3(0.47, 0.40, 0.30);
+uniform vec3 river_bank : source_color = vec3(0.30, 0.27, 0.21);
+
 varying vec3 wp;
+varying float grass_amt;  // 지형 메쉬: COLOR.r = 1 - 길 (색 없는 평면은 흰색 = 풀밭)
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -40,6 +44,7 @@ float fbm(vec2 p) {
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	grass_amt = COLOR.r;
 }
 
 void fragment() {
@@ -53,6 +58,10 @@ void fragment() {
 	c = mix(c, dirt * mix(0.85, 1.1, fbm(q * 5.0)), patches * near);
 	float puddle = smoothstep(0.6, 0.75, fbm(q * 1.6 + 9.0)) * near;
 	c = mix(c, mud, puddle * 0.8);
+
+	// 흙길 (지형 메쉬만), 강둑 아래는 젖은 흙
+	c = mix(c, road * mix(0.88, 1.08, fbm(q * 2.2 + 4.0)), (1.0 - grass_amt) * smoothstep(0.2, 0.5, fbm(q * 4.0) + (1.0 - grass_amt) * 0.6));
+	c = mix(c, river_bank * mix(0.8, 1.05, fbm(q * 3.0)), smoothstep(-0.25, -0.6, wp.y));
 
 	float g = dot(c, vec3(0.3333));
 	c = mix(c, vec3(g), ruin_desat * near);

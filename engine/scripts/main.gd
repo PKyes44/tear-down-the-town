@@ -23,7 +23,10 @@ var rebuilds := {}  ## 부지 id -> 표지판·재건 (scripts/rebuild.gd)
 func _ready() -> void:
 	var town: Dictionary = _load_json(town_path)
 	_build_environment()
-	_build_ground(town["ground_size_m"])
+	if town.has("terrain"):
+		_build_terrain(_load_json(town["terrain"]))
+	else:
+		_build_ground(town["ground_size_m"])
 	for f in town["fields"]:
 		var field := BrickField.new()
 		field.name = f["id"]
@@ -137,6 +140,108 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 40.0
 	sun.rotation = Vector3(deg_to_rad(-38), deg_to_rad(-35), 0)
 	add_child(sun)
+
+
+func _build_terrain(t: Dictionary) -> void:
+	## 1 m 격자 높이 (tools/export_town_engine.py): 메쉬 + HeightMapShape3D, 물, 징검돌, 강 가운데 보이지 않는 벽
+	var n := int(t["size"])
+	var half := float(t["half_m"])
+	var h: Array = t["height"]
+	var road: Array = t["road"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in n:
+		for i in n:
+			var k := j * n + i
+			st.set_color(Color(1.0 - float(road[k]), 1, 1))
+			st.set_uv(Vector2(i, j))
+			st.add_vertex(Vector3(-half + i, float(h[k]), -half + j))
+	for j in n - 1:
+		for i in n - 1:
+			var a := j * n + i
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(a + n)
+			st.add_index(a + 1)
+			st.add_index(a + n + 1)
+			st.add_index(a + n)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "Ground"
+	mi.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/ground.gdshader")
+	mi.material_override = m
+	add_child(mi)
+	var body := StaticBody3D.new()
+	body.name = "GroundBody"
+	var cs := CollisionShape3D.new()
+	var hm := HeightMapShape3D.new()
+	hm.map_width = n
+	hm.map_depth = n
+	var data := PackedFloat32Array()
+	data.resize(n * n)
+	for k in n * n:
+		data[k] = float(h[k])
+	hm.map_data = data
+	cs.shape = hm
+	body.add_child(cs)
+	add_child(body)
+	# 물 (강바닥보다 위, 둑보다 아래)
+	var water := MeshInstance3D.new()
+	water.name = "Water"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2 * half, 2 * half)
+	water.mesh = pm
+	water.position.y = float(t["water_y"])
+	var wm := StandardMaterial3D.new()
+	wm.albedo_color = Color(0.22, 0.34, 0.36, 0.82)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.roughness = 0.15
+	wm.metallic_specular = 0.6
+	water.material_override = wm
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+	# 징검돌
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color(0.50, 0.50, 0.47)
+	stone_mat.roughness = 0.95
+	var stones := StaticBody3D.new()
+	stones.name = "FordStones"
+	add_child(stones)
+	var bed := -2.0
+	for s in t["stones"]:
+		var top := float(s["top"])
+		var size := Vector3(float(s["size"][0]), top - bed, float(s["size"][1]))
+		var pos := Vector3(float(s["c"][0]), (top + bed) * 0.5, float(s["c"][1]))
+		var bm := BoxMesh.new()
+		bm.size = size
+		var smi := MeshInstance3D.new()
+		smi.mesh = bm
+		smi.material_override = stone_mat
+		smi.position = pos
+		smi.rotation.y = randf_range(-0.15, 0.15)
+		stones.add_child(smi)
+		var scs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = size
+		scs.shape = bs
+		scs.position = pos
+		stones.add_child(scs)
+	# 강 가운데 벽: 여울 징검돌로만 건넌다
+	var walls := StaticBody3D.new()
+	walls.name = "RiverWalls"
+	add_child(walls)
+	for w in t["river_walls"]:
+		var a := Vector3(float(w[0][0]), 0, float(w[0][1]))
+		var b := Vector3(float(w[1][0]), 0, float(w[1][1]))
+		var wcs := CollisionShape3D.new()
+		var ws := BoxShape3D.new()
+		ws.size = Vector3(a.distance_to(b) + 1.0, 6.0, 3.0)
+		wcs.shape = ws
+		wcs.position = (a + b) * 0.5 + Vector3(0, 0.5, 0)
+		wcs.rotation.y = atan2(-(b.z - a.z), b.x - a.x)
+		walls.add_child(wcs)
 
 
 func _build_ground(size: Array) -> void:

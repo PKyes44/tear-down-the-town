@@ -1,5 +1,6 @@
 {
- "_note": "tools/export_town_engine.py 가 layout_5.py 에서 생성. 평지 프로토타입 (언덕·강 없음).",
+ "_note": "tools/export_town_engine.py 가 layout_5.py 에서 생성. 지형 = terrain_5.json.",
+ "terrain": "res://data/terrain_5.json",
  "ground_size_m": [
   120.0,
   120.0
@@ -40,15 +41,39 @@
    "aged": true
   },
   {
+   "id": "plot_4",
+   "name": "2층 돌집",
+   "data": "res://data/plots/plot_4/old.json",
+   "origin_m": [
+    10.01,
+    0.0,
+    0.31
+   ],
+   "rot_y_deg": 270,
+   "aged": true
+  },
+  {
    "id": "plot_11",
    "name": "풍차",
    "data": "res://data/plots/plot_11/old.json",
    "origin_m": [
     -8.3,
-    0.0,
+    1.41,
     -20.3
    ],
    "rot_y_deg": 90,
+   "aged": true
+  },
+  {
+   "id": "plot_12",
+   "name": "돌 교회·종탑",
+   "data": "res://data/plots/plot_12/old.json",
+   "origin_m": [
+    -4.45,
+    0.469,
+    -22.75
+   ],
+   "rot_y_deg": 0,
    "aged": true
   }
  ]
