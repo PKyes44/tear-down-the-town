@@ -349,6 +349,26 @@ def coverage():
     return len(cells) / (FW * FD)
 
 
+# 철거 부위 (SP 단위, CLAUDE.md 3장). 태그 → 부위. 떨어진 블록은 "잔해" 한 부위.
+PARTS = [
+    ("towerR_roof", "오른쪽 탑 지붕"), ("towerL_roof", "왼쪽 탑 지붕"), ("towerR", "오른쪽 탑"), ("towerL", "왼쪽 탑"),
+    ("main_roof", "몸체 지붕"), ("main_front", "정면 박공"), ("main_wall", "몸체 벽"),
+    ("aisle_l", "왼쪽 측랑"), ("aisle_r", "오른쪽 측랑"), ("chancel", "성단"),
+    ("annexL", "왼쪽 예배당"), ("annexR", "오른쪽 예배당"), ("debris", "떨어진 블록"), ("yard", "마당"),
+]
+
+
+def part_of(t):
+    for key in ("towerR_roof", "towerL_roof", "towerR", "towerL", "aisle_l", "aisle_r", "chancel", "annexL", "annexR"):
+        if t.startswith(key):
+            return key
+    if t.startswith(("main_roof",)):
+        return "main_roof"
+    if t.startswith("main"):
+        return "main_wall"
+    return "yard"
+
+
 def heightmap(g):
     h = {}
     for (x, y, L) in g.occ:
@@ -454,8 +474,10 @@ def build_old(a: B):
     assert Counter(map(key, g.blocks.values())) == Counter(map(key, a.steps)), "폐허와 재건 A 구성이 다르다"
     aging.assign_conditions(g, aging.AgingParams(seed=12, dirty=0.40, cracked=0.13))
     out = Grid()
+    out.part = {}
     for n, blk in enumerate(sorted(g.blocks.values(), key=lambda b: (b.layer, b.pos[0], b.pos[1]))):
         out.place(Block(n, blk.type, blk.color, blk.pos, blk.rot, blk.condition, blk.glued))
+        out.part[n] = "debris" if blk.id in gone else part_of(tag[blk.id])
     sb = st.compute_supported_by(out)
     for blk in out.blocks.values():
         blk.supported_by = sb[blk.id]
@@ -492,6 +514,14 @@ def main():
     print("색:", {c: f"{n} ({n / len(steps):.0%})" for c, n in Counter(b.color for b in steps).most_common()})
     mx = max(b.layer for b in steps)
     print("최고 단:", mx, "→", round((mx + 1) * 0.228, 1), "m")
+    groups = {k: [] for k, _ in PARTS}
+    for bid, k in old.part.items():
+        if k == "main_wall" and old.blocks[bid].pos[1] == MY0:
+            k = "main_front"
+        groups[k].append(bid)
+    parts = [{"id": k, "name": nm, "sp": 1, "blocks": sorted(groups[k])} for k, nm in PARTS if groups[k]]
+    save_json(out / "parts.json", {"plot": PLOT, "parts": parts})
+    print("부위:", ", ".join(f"{p['name']} {len(p['blocks'])}" for p in parts))
     if not preview:
         pj = out / "plot.json"
         meta = json.loads(pj.read_text(encoding="utf-8"))
