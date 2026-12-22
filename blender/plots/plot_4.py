@@ -4,7 +4,7 @@
   python -I blender/plots/plot_4.py --dry     -> 숫자만 출력 (export 안 함)
 
 순수 Python (bpy 불필요). 시드 고정. 로컬 좌표: 정면(길) = -y (배치 방향 facing 은 plot.json, 엔진이 돌린다).
-색: 퍼스널 컬러 v5 (blender/town/recolor.py 4번) = 청록 + 크림, 슬레이트 지붕. 바탕(돌 회색·목재 갈색·정원 초록) 공유.
+색: recolor.py v6 4번 (진초록 가게 앞 + 기와) + 벽은 흰 회반죽 (2026-12-22 사용자 "화사하게"). 꽃밭.
 폐허(old) = 재건 A 와 같은 블록 집합(종류·색·개수)을 무너뜨린 것 (자급). 색도 같고 폐허는 바랜 셰이더로만 다르다.
 벽은 1칸 두께 회반죽 벽 (엇쌓기). 길막 잔해 없음.
 """
@@ -34,7 +34,7 @@ FASCIA = (9, 10)                 # 가게 간판 띠 (진초록)
 CORNICE = 11                     # 1층 위 돌림띠 (회색 한 줄)
 DOOR = X0 + W // 2 - 2           # 가게 문 x (4칸)
 AGING_SEED = 41
-WALLC, ACC, ROOF, RIDGE, STONE, WOOD = 'cream', 'bottle', 'red', 'tile_dark', 'gray', 'brown'  # recolor v6 부지 4
+WALLC, ACC, ROOF, RIDGE, STONE, WOOD = 'white', 'bottle', 'red', 'tile_dark', 'gray', 'brown'  # recolor v6 부지 4
 JETTY = 12                       # 내민 2층 받침 단 (2칸 깊이 보, 진초록)
 
 OPT1 = [('1x6', 90), ('1x4', 90), ('1x3', 90), ('1x2', 90), ('1x6', 0), ('1x4', 0), ('1x3', 0), ('1x2', 0), ('1x1', 0)]
