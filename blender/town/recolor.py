@@ -18,9 +18,9 @@ SCHEMES = {
                                               "yellow": "timber", "white": "cream"}),
     3:  dict(accent="butter", sub="timber", roof_c="thatch", note="버터색 회반죽 + 검은 나무, 초가 지붕",
              roof={"red": "thatch", "white": "thatch"}, wall={"white": "butter", "gray": "cream", "brown": "timber"}),
-    4:  dict(accent="cream", sub="bottle", roof_c="red", note="크림 회반죽 + 진초록 가게 앞, 기와",
-             roof={"green": "bottle", "white": "cream"},
-             wall={"brown": "cream", "white": "bottle", "green": "bottle", "yellow": "cream"}),
+    # 2026-12-22: 부지 4 new_A 가 최종 색(흰 회반죽 + bottle + 기와)을 직접 담음 (사용자 OK) → 바꾸지 않음.
+    4:  dict(accent="white", sub="bottle", roof_c="red", note="흰 회반죽 + 진초록 가게 앞, 기와 (데이터 색 그대로)",
+             roof={}, wall={}),
     5:  dict(accent="barn_red", sub="gray", roof_c="tile_dark", note="붉은 벽돌 + 돌 회색, 묵은 기와",
              roof={"red": "tile_dark"}, wall={"brown": "barn_red", "white": "gray", "yellow": "gray"}),
     6:  dict(accent="gray", sub="cream", roof_c="gray", note="돌다리 (자리표시)", roof={}, wall={}),

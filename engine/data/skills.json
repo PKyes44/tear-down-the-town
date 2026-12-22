@@ -1,7 +1,7 @@
 {
- "_note": "스킬 트리 초안 (2026-12-17). SP 는 철거 부위 하나를 다 뜯을 때마다 (parts.json sp). 시작 SP 0, 시험용 F6 +5. CLAUDE.md 3장: 5갈래 x 3단계 + 최종 3개. 단계 개방 = 부지 4 / 8 / 12 완성. pending=true 는 해당 시스템(4c 복원, 4d 재건)이 생기기 전이라 살 수 없음 (체감 없는 노드 금지). values[k] = 레벨 k+1 일 때 값.",
+ "_note": "스킬 트리 초안 (2026-12-17). SP 는 철거 부위 하나를 다 뜯을 때마다 (parts.json sp). 시작 SP 0, 시험용 F6 +5. CLAUDE.md 3장: 5갈래 x 3단계 + 최종 3개. 단계 개방 = 완성 부지 수 2 / 3 / 5 (2026-12-22 부지 5곳). 2026-12-22 스킬 효율 낮춤 (사용자: 4인 4시간 목표, 블록 수 유지): 최종 배율 약 3.6배 → 약 1.6배. pending=true 는 해당 시스템(4c 복원, 4d 재건)이 생기기 전이라 살 수 없음 (체감 없는 노드 금지). values[k] = 레벨 k+1 일 때 값.",
  "prototype_sp": 0,
- "tier_gate_plots": {"1": 0, "2": 4, "3": 8, "4": 12},
+ "tier_gate_plots": {"1": 0, "2": 2, "3": 3, "4": 5},
  "tier_cost": {"1": 1, "2": 2, "3": 3, "4": 5},
  "base": {"pull_repeat": 0.12, "reach": 3.0, "collapse": 0, "collapse_radius": 1.5,
           "carry_max": 4, "throw_speed": 6.0, "walk_speed": 4.0, "climb_speed": 1.6,
@@ -17,7 +17,7 @@
  ],
  "nodes": [
   {"id": "d_fast_hands", "branch": "dismantle", "tier": 1, "name": "빠른 손", "icon": "hand_fast",
-   "desc": "누르고 있을 때 연속 뽑기 간격", "stat": "pull_repeat", "values": [0.09, 0.06], "unit": "초"},
+   "desc": "누르고 있을 때 연속 뽑기 간격", "stat": "pull_repeat", "values": [0.10, 0.08], "unit": "초"},
   {"id": "d_long_arm", "branch": "dismantle", "tier": 1, "name": "긴 팔", "icon": "reach",
    "desc": "손 닿는 거리", "stat": "reach", "values": [3.5, 4.0], "unit": "m"},
   {"id": "d_collapse", "branch": "dismantle", "tier": 2, "name": "통제 붕괴", "icon": "collapse",
@@ -26,16 +26,16 @@
    "desc": "한 번에 무너뜨리는 반경", "stat": "collapse_radius", "values": [2.0, 2.5], "unit": "m"},
 
   {"id": "r_batch_wash", "branch": "restore", "tier": 1, "name": "일괄 세척", "icon": "wash",
-   "desc": "세척대 한 번 누를 때 씻는 블록 수", "stat": "wash_batch", "values": [2, 4], "unit": "개"},
+   "desc": "세척대 한 번 누를 때 씻는 블록 수", "stat": "wash_batch", "values": [2, 3], "unit": "개"},
   {"id": "r_batch_glue", "branch": "restore", "tier": 1, "name": "일괄 접착", "icon": "glue_many",
-   "desc": "접착대 한 번 누를 때 붙이는 블록 수", "stat": "glue_batch", "values": [2, 4], "unit": "개"},
+   "desc": "접착대 한 번 누를 때 붙이는 블록 수", "stat": "glue_batch", "values": [2, 3], "unit": "개"},
   {"id": "r_grinder", "branch": "restore", "tier": 2, "name": "분쇄 숙련", "icon": "grinder", "pending": "분쇄기",
    "desc": "파손 블록 분쇄 시간 단축"},
   {"id": "r_fast_bench", "branch": "restore", "tier": 3, "name": "손질 숙련", "icon": "glue",
-   "desc": "세척·접착 길게 누르는 시간 배율", "stat": "restore_time_mult", "values": [0.75, 0.5], "unit": "배"},
+   "desc": "세척·접착 길게 누르는 시간 배율", "stat": "restore_time_mult", "values": [0.85, 0.7], "unit": "배"},
 
   {"id": "c_big_hands", "branch": "carry", "tier": 1, "name": "큰 손", "icon": "carry",
-   "desc": "한 번에 드는 블록 수", "stat": "carry_max", "values": [6, 8], "unit": "개"},
+   "desc": "한 번에 드는 블록 수", "stat": "carry_max", "values": [5, 6], "unit": "개"},
   {"id": "c_far_throw", "branch": "carry", "tier": 1, "name": "멀리 던지기", "icon": "throw",
    "desc": "던지는 속도", "stat": "throw_speed", "values": [10.0], "unit": "m/s"},
   {"id": "c_field_bin", "branch": "carry", "tier": 2, "name": "현장 수거함", "icon": "field_bin",
@@ -44,7 +44,7 @@
   {"id": "c_auto_sort", "branch": "carry", "tier": 3, "name": "자동 분류", "icon": "sort", "pending": "미정",
    "desc": "내용 미정 (입고함 상태별 분류는 기본 기능이 됨)"},
   {"id": "c_armful", "branch": "carry", "tier": 3, "name": "한 아름", "icon": "carry_big", "requires": ["c_big_hands"],
-   "desc": "한 번에 드는 블록 수", "stat": "carry_max", "values": [12], "unit": "개"},
+   "desc": "한 번에 드는 블록 수", "stat": "carry_max", "values": [8], "unit": "개"},
 
   {"id": "b_fast_place", "branch": "rebuild", "tier": 1, "name": "빠른 놓기", "icon": "place", "pending": "4d",
    "desc": "재건 블록 놓는 간격 단축"},
@@ -56,7 +56,7 @@
    "desc": "재고가 있으면 한 층을 한 번에 채움"},
 
   {"id": "u_fast_walk", "branch": "comfort", "tier": 1, "name": "빠른 걸음", "icon": "boot",
-   "desc": "걷는 속도", "stat": "walk_speed", "values": [4.5, 5.0], "unit": "m/s"},
+   "desc": "걷는 속도", "stat": "walk_speed", "values": [4.3, 4.6], "unit": "m/s"},
   {"id": "u_fast_ladder", "branch": "comfort", "tier": 1, "name": "빠른 사다리", "icon": "ladder",
    "desc": "사다리 오르는 속도", "stat": "climb_speed", "values": [2.6], "unit": "m/s"},
   {"id": "u_double_jump", "branch": "comfort", "tier": 2, "name": "더블점프", "icon": "jump2",
@@ -65,10 +65,10 @@
    "desc": "공중 점프 횟수", "stat": "air_jumps", "values": [2], "unit": "번"},
 
   {"id": "f_demolisher", "branch": "final", "tier": 4, "name": "철거 장인", "icon": "star", "pending": "부지 12",
-   "desc": "최종 스킬 (부지 12 완성 후)"},
+   "desc": "최종 스킬 (교회 완성 후)"},
   {"id": "f_restorer", "branch": "final", "tier": 4, "name": "복원 장인", "icon": "star", "pending": "부지 12",
-   "desc": "최종 스킬 (부지 12 완성 후)"},
+   "desc": "최종 스킬 (교회 완성 후)"},
   {"id": "f_builder", "branch": "final", "tier": 4, "name": "건축 장인", "icon": "star", "pending": "부지 12",
-   "desc": "최종 스킬 (부지 12 완성 후)"}
+   "desc": "최종 스킬 (교회 완성 후)"}
  ]
 }
