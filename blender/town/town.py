@@ -18,7 +18,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "blender" / "lib"))
-import layout as L  # noqa: E402
+import importlib  # noqa: E402
+import os as _os  # noqa: E402
+L = importlib.import_module(_os.environ.get("TDT_LAYOUT", "layout"))  # layout_5 = 5곳 마을 초안 (2026-12-22)
 import massing as M  # noqa: E402
 import vegetation as V  # noqa: E402
 import recolor as R  # noqa: E402
@@ -178,7 +180,7 @@ def terrain(x, y):
             z = pz * (1 - t) + z * t
     # 강
     rd = poly_dist(x, y, L.RIVER["centerline"])
-    if True:  # 다리 양끝 둑을 다리 바닥 높이로 (물길은 그대로)
+    if any(p["n"] == 6 for p in L.PLOTS):  # 다리 양끝 둑을 다리 바닥 높이로 (물길은 그대로)
         p6 = next(p for p in L.PLOTS if p["n"] == 6)
         x0, y0, x1, y1 = L.plot_rect(p6)
         dd = math.hypot(max(x0 - 1 - x, 0, x - x1 - 1), max(y0 - 1 - y, 0, y - y1 - 1))
@@ -686,6 +688,8 @@ def build_ruins(coll, mat):
     # 길막 잔해 R1, R2
     # 여울 징검돌
     fx, fy = L.FORD
+    if getattr(L, "DECOR_BRIDGE", False) and AFTER:   # 부지 6이 없는 배치: 여울 자리에 장식 돌다리
+        stone_bridge(bb_new, fx, fy)
     for k in range(-5, 6):   # 여울 징검돌: 부지 6 돌다리를 다시 놓기 전에도 강을 건넌다
         bb.add(0, 0, M4((fx + rnd.uniform(-0.3, 0.3), fy + k * 0.8, -0.85), (0, 0, rnd.uniform(0, 1))),
                lin(desat((0.5, 0.5, 0.48))), rnd.random(), size_m=(0.7, 0.6, 0.35))
@@ -827,6 +831,9 @@ CAMS = {
     "greenhouse": dict(pos=(17, 12.5, 4.5), target=(29, 30, 2.5), lens=26),  # 온실 정면
     "top": dict(pos=(0, 12, 200), target=(0, 12, 0), lens=0),            # 정사영 평면
 }
+
+
+CAMS.update(getattr(L, "CAMS", {}))   # 배치별 카메라 덮어쓰기 (layout_5)
 
 
 def render(out_dir, names, samples):
