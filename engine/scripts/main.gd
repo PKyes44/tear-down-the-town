@@ -148,12 +148,13 @@ func _build_terrain(t: Dictionary) -> void:
 	var half := float(t["half_m"])
 	var h: Array = t["height"]
 	var road: Array = t["road"]
+	var forest: Array = t.get("forest", [])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in n:
 		for i in n:
 			var k := j * n + i
-			st.set_color(Color(1.0 - float(road[k]), 1, 1))
+			st.set_color(Color(1.0 - float(road[k]), 1.0 - (float(forest[k]) if not forest.is_empty() else 0.0), 1))
 			st.set_uv(Vector2(i, j))
 			st.add_vertex(Vector3(-half + i, float(h[k]), -half + j))
 	for j in n - 1:
@@ -228,6 +229,8 @@ func _build_terrain(t: Dictionary) -> void:
 		scs.shape = bs
 		scs.position = pos
 		stones.add_child(scs)
+	if t.has("trees"):
+		_build_outskirts(t)
 	# 강 가운데 벽: 여울 징검돌로만 건넌다
 	var walls := StaticBody3D.new()
 	walls.name = "RiverWalls"
@@ -242,6 +245,182 @@ func _build_terrain(t: Dictionary) -> void:
 		wcs.position = (a + b) * 0.5 + Vector3(0, 0.5, 0)
 		wcs.rotation.y = atan2(-(b.z - a.z), b.x - a.x)
 		walls.add_child(wcs)
+
+
+# ── 외곽: 숲, 마을 나무, 바깥 산, 맵 울타리 ─────────────────────────
+
+static func _append_prim(st: SurfaceTool, prim: PrimitiveMesh, xf: Transform3D, col: Color) -> void:
+	var arr := prim.get_mesh_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var nb := xf.basis.inverse().transposed()
+	for i in idx:
+		st.set_color(col)
+		st.set_normal((nb * nrm[i]).normalized())
+		st.add_vertex(xf * v[i])
+
+
+static func _tree_mesh(kind: int, far: bool) -> ArrayMesh:
+	## 0 가문비 / 1 활엽 / 2 단풍 / 3 마른 나무. far = 산비탈용 (원뿔 하나)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bark := Color(0.26, 0.20, 0.15)
+	var trunk := CylinderMesh.new()
+	trunk.radial_segments = 5
+	trunk.rings = 0
+	if kind == 0:
+		var green := Color(0.15, 0.22, 0.15)
+		if far:
+			var c := CylinderMesh.new()
+			c.top_radius = 0.0
+			c.bottom_radius = 1.7
+			c.height = 8.0
+			c.radial_segments = 5
+			c.rings = 0
+			_append_prim(st, c, Transform3D(Basis(), Vector3(0, 4.4, 0)), green)
+		else:
+			trunk.top_radius = 0.12
+			trunk.bottom_radius = 0.2
+			trunk.height = 2.0
+			_append_prim(st, trunk, Transform3D(Basis(), Vector3(0, 1.0, 0)), bark)
+			for i in 4:
+				var c := CylinderMesh.new()
+				c.top_radius = 0.0
+				c.bottom_radius = 1.9 - i * 0.38
+				c.height = 3.2 - i * 0.35
+				c.radial_segments = 7
+				c.rings = 0
+				var shade := 1.0 + i * 0.08
+				_append_prim(st, c, Transform3D(Basis(), Vector3(0, 2.2 + i * 1.7, 0)),
+					Color(green.r * shade, green.g * shade, green.b * shade))
+	elif kind == 1 or kind == 2:
+		var leaf := Color(0.30, 0.36, 0.17) if kind == 1 else Color(0.62, 0.38, 0.14)
+		trunk.top_radius = 0.14
+		trunk.bottom_radius = 0.24
+		trunk.height = 3.0
+		_append_prim(st, trunk, Transform3D(Basis(), Vector3(0, 1.5, 0)), bark)
+		var blobs := [Vector4(0, 4.2, 0, 2.0), Vector4(1.1, 3.6, 0.4, 1.4), Vector4(-0.9, 3.8, -0.6, 1.5), Vector4(0.2, 5.3, -0.2, 1.3)]
+		if far:
+			blobs = [Vector4(0, 4.0, 0, 2.2)]
+		for b: Vector4 in blobs:
+			var sp := SphereMesh.new()
+			sp.radius = b.w
+			sp.height = b.w * 1.7
+			sp.radial_segments = 8
+			sp.rings = 4
+			var k: float = 0.9 + 0.1 * b.y / 5.0
+			_append_prim(st, sp, Transform3D(Basis(), Vector3(b.x, b.y, b.z)), Color(leaf.r * k, leaf.g * k, leaf.b * k))
+	else:
+		var dead := Color(0.36, 0.32, 0.27)
+		trunk.top_radius = 0.06
+		trunk.bottom_radius = 0.2
+		trunk.height = 4.5
+		_append_prim(st, trunk, Transform3D(Basis(), Vector3(0, 2.25, 0)), dead)
+		for i in 4:
+			var br := CylinderMesh.new()
+			br.top_radius = 0.02
+			br.bottom_radius = 0.07
+			br.height = 1.6
+			br.radial_segments = 4
+			br.rings = 0
+			var b := Basis(Vector3.UP, i * 1.7) * Basis(Vector3.RIGHT, 0.9)
+			_append_prim(st, br, Transform3D(b, Vector3(0, 2.0 + i * 0.6, 0) + b * Vector3(0, 0.8, 0)), dead)
+	return st.commit()
+
+
+func _build_outskirts(t: Dictionary) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true   # 나무 색은 sRGB 로 적었다
+	mat.roughness = 0.95
+	var groups := {}   # [kind, far] -> Array of Transform3D
+	var bound := float(t.get("bound_m", 61.0))
+	var trunks := StaticBody3D.new()
+	trunks.name = "TreeTrunks"
+	add_child(trunks)
+	var trunk_shape := CylinderShape3D.new()
+	trunk_shape.radius = 0.35
+	trunk_shape.height = 4.0
+	for tr in t["trees"]:
+		var pos := Vector3(float(tr[0]), float(tr[1]), float(tr[2]))
+		var sc := float(tr[4])
+		var xf := Transform3D(Basis(Vector3.UP, float(tr[5])).scaled(Vector3.ONE * sc), pos)
+		var key := Vector2i(int(tr[3]), 0)
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(xf)
+		if absf(pos.x) < bound + 2.0 and absf(pos.z) < bound + 2.0:
+			var cs := CollisionShape3D.new()
+			cs.shape = trunk_shape
+			cs.position = pos + Vector3(0, 2.0, 0)
+			trunks.add_child(cs)
+	var m: Dictionary = t["mountains"]
+	for tr in m["trees"]:
+		var xf := Transform3D(Basis(Vector3.UP, float(tr[5])).scaled(Vector3.ONE * float(tr[4])), Vector3(float(tr[0]), float(tr[1]), float(tr[2])))
+		var key := Vector2i(int(tr[3]), 1)
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(xf)
+	for key in groups:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _tree_mesh(key.x, key.y == 1)
+		var list: Array = groups[key]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Trees_%d_%d" % [key.x, key.y]
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		if key.y == 1:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+	# 바깥 산 고리
+	var R: Array = m["R"]
+	var A := int(m["A"])
+	var mz: Array = m["z"]
+	var mc: Array = m["col"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in R.size():
+		for a in A:
+			var ang := float(a) / A * TAU
+			var i := k * A + a
+			st.set_color(Color(float(mc[i * 3]), float(mc[i * 3 + 1]), float(mc[i * 3 + 2])).srgb_to_linear())
+			st.add_vertex(Vector3(float(R[k]) * cos(ang), float(mz[i]), -float(R[k]) * sin(ang)))
+	for k in R.size() - 1:
+		for a in A:
+			var i0 := k * A + a
+			var i1 := k * A + (a + 1) % A
+			st.add_index(i0)
+			st.add_index(i0 + A)
+			st.add_index(i1)
+			st.add_index(i1)
+			st.add_index(i0 + A)
+			st.add_index(i1 + A)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "Mountains"
+	mi.mesh = st.commit()
+	var mmat := StandardMaterial3D.new()
+	mmat.vertex_color_use_as_albedo = true
+	mmat.roughness = 1.0
+	mi.material_override = mmat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	# 맵 울타리 (보이지 않음): 숲 속으로 걸어 나가지 않게
+	var fence := StaticBody3D.new()
+	fence.name = "MapBound"
+	add_child(fence)
+	for side in [Vector3(bound, 0, 0), Vector3(-bound, 0, 0), Vector3(0, 0, bound), Vector3(0, 0, -bound)]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(1.0, 30.0, 2 * bound + 2.0) if side.x != 0.0 else Vector3(2 * bound + 2.0, 30.0, 1.0)
+		cs.shape = bs
+		cs.position = side + Vector3(0, 5.0, 0)
+		fence.add_child(cs)
 
 
 func _build_ground(size: Array) -> void:

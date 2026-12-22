@@ -17,6 +17,8 @@ uniform vec3 river_bank : source_color = vec3(0.30, 0.27, 0.21);
 
 varying vec3 wp;
 varying float grass_amt;  // 지형 메쉬: COLOR.r = 1 - 길 (색 없는 평면은 흰색 = 풀밭)
+varying float open_amt;   // COLOR.g = 1 - 숲 (숲 바닥: 솔잎·그늘진 흙)
+uniform vec3 forest_floor : source_color = vec3(0.27, 0.25, 0.17);
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -45,6 +47,7 @@ float fbm(vec2 p) {
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	grass_amt = COLOR.r;
+	open_amt = COLOR.g;
 }
 
 void fragment() {
@@ -59,6 +62,7 @@ void fragment() {
 	float puddle = smoothstep(0.6, 0.75, fbm(q * 1.6 + 9.0)) * near;
 	c = mix(c, mud, puddle * 0.8);
 
+	c = mix(c, forest_floor * mix(0.8, 1.1, fbm(q * 1.3 + 2.0)), smoothstep(0.2, 0.8, 1.0 - open_amt));
 	// 흙길 (지형 메쉬만), 강둑 아래는 젖은 흙
 	c = mix(c, road * mix(0.88, 1.08, fbm(q * 2.2 + 4.0)), (1.0 - grass_amt) * smoothstep(0.2, 0.5, fbm(q * 4.0) + (1.0 - grass_amt) * 0.6));
 	c = mix(c, river_bank * mix(0.8, 1.05, fbm(q * 3.0)), smoothstep(-0.25, -0.6, wp.y));

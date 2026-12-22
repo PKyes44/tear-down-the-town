@@ -18,7 +18,8 @@ sys.path.insert(0, str(ROOT / "blender" / "town"))
 import layout_5 as L  # noqa: E402
 
 GX = L.GRID_X_M
-HALF = 70          # 지형 격자 범위 ±70 m (맵 ±60 + 숲 둑)
+HALF = 85          # 지형 격자 범위 ±85 m (맵 ±60 + 외곽 숲 둑, town.py build_terrain 과 같음)
+BOUND = 61.0       # 걸어 다닐 수 있는 범위 (보이지 않는 울타리)
 
 
 def smooth(t):
@@ -92,9 +93,113 @@ def road_mask(x, y):
     return 1.0 - smooth((d + 0.3) / 0.8)
 
 
+def _hash(i, j, k):
+    h = (i * 374761393 + j * 668265263 + k * 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
+
+
+def vnoise(x, y, k=0):
+    """값 노이즈 -1..1 (Blender noise.noise 대신, 결정적)."""
+    i, j = math.floor(x), math.floor(y)
+    fx, fy = smooth(x - i), smooth(y - j)
+    a = _hash(i, j, k) + (_hash(i + 1, j, k) - _hash(i, j, k)) * fx
+    b = _hash(i, j + 1, k) + (_hash(i + 1, j + 1, k) - _hash(i, j + 1, k)) * fx
+    return (a + (b - a) * fy) * 2 - 1
+
+
+def village_dist(x, y):
+    wx, wy = L.WORKSHOP["center"]
+    d = math.hypot(x - wx, y - wy) - L.WORKSHOP["square_r_m"]
+    for (x0, y0, x1, y1), _ in PADS:
+        d = min(d, math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)))
+    return d
+
+
+def forest_density(x, y):
+    """town.py veg_density 의 forest 값 (맵 가장자리 + 마을에서 먼 곳, 길·강·시작 빈터는 비움)."""
+    rd = 1e9
+    for r in L.ROADS.values():
+        rd = min(rd, poly_dist(x, y, r["pts"]) - r["width_m"] / 2)
+    rv = poly_dist(x, y, L.RIVER["centerline"]) - L.RIVER["width_m"] / 2
+    edge = max(abs(x), abs(y)) - L.MAP_HALF_M
+    f = max(smooth((edge - 1.0) / 5.0), smooth((village_dist(x, y) - 9.0) / 6.0)) * smooth((rd - 2.0) / 2.0) * smooth((rv - 1.5) / 2.0)
+    if abs(x - L.SPAWN[0]) < 6 and L.SPAWN[1] - 4 < y < L.SPAWN[1] + 6:
+        f = 0.0
+    return f
+
+
+def outskirts():
+    """외곽: 숲 나무 (지형 위), 마을 안 나무 몇 그루, 바깥 산 고리 (town.py build_terrain/build_town_plants 와 같은 규칙)."""
+    import random
+    rnd = random.Random(7)
+    trees = []   # [x, ground_y, z, kind(0 가문비 / 1 활엽 / 2 단풍 / 3 마른 나무), scale, yaw]
+    # 숲: 2.6 m 격자 + 흔들기, 밀도 = forest (town.py 0.11/m² 보다 성기게 → 엔진 예산)
+    step = 2.6
+    v = -HALF + 1.0
+    while v < HALF - 1.0:
+        u = -HALF + 1.0
+        while u < HALF - 1.0:
+            x, y = u + rnd.uniform(-1.0, 1.0), v + rnd.uniform(-1.0, 1.0)
+            f = forest_density(x, y)
+            if f > 0.05 and rnd.random() < f * 0.85:
+                k = rnd.choices([0, 1, 2], [0.62, 0.28, 0.10])[0]
+                trees.append([round(x, 2), round(terrain_z(x, y) - 0.1, 2), round(-y, 2), k,
+                              round(rnd.uniform(0.9, 1.5) * (1.0 + 0.25 * f), 2), round(rnd.uniform(0, 6.28), 2)])
+            u += step
+        v += step
+    # 마을 안 나무 (폐허 상태: 가문비·활엽·마른 나무, 부지·길·강에서 3 m 떨어짐)
+    placed, tries = 0, 0
+    while placed < 22 and tries < 6000:
+        tries += 1
+        x, y = rnd.uniform(-50, 50), rnd.uniform(-40, 60)
+        if village_dist(x, y) > 8 or village_dist(x, y) < 3.0 or forest_density(x, y) > 0.05:
+            continue
+        rd = min(poly_dist(x, y, r["pts"]) - r["width_m"] / 2 for r in L.ROADS.values())
+        if rd < 2.5 or poly_dist(x, y, L.RIVER["centerline"]) < L.RIVER["width_m"] / 2 + 2.0:
+            continue
+        if any(math.hypot(x - t[0], y + t[2]) < 3.0 for t in trees[-placed:] if placed):
+            continue
+        k = rnd.choices([0, 1, 3], [0.42, 0.36, 0.22])[0]
+        trees.append([round(x, 2), round(terrain_z(x, y) - 0.1, 2), round(-y, 2), k,
+                      round(rnd.uniform(0.85, 1.2), 2), round(rnd.uniform(0, 6.28), 2)])
+        placed += 1
+    # 바깥 산 고리 (반지름 85 m -> 약 2.4 km)
+    R = [HALF * 1.12 ** k for k in range(30)]
+    A = 120
+    sky = (0.62, 0.68, 0.74)
+    mz, mcol = [], []
+    mtrees = []
+    for k, r in enumerate(R):
+        for a in range(A):
+            t = a / A * math.tau
+            x, y = r * math.cos(t), r * math.sin(t)
+            n = 0.5 + 0.5 * vnoise(math.cos(t) * 2.2 + 10, math.sin(t) * 2.2 + r * 0.004, 1)
+            n2 = 0.5 + 0.5 * vnoise(math.cos(t) * 5.0 + 20, math.sin(t) * 5.0 + r * 0.002, 2)
+            z = 4 + smooth((r - 90) / 170) * (30 + 55 * n) + smooth((r - 380) / 500) * (140 + 260 * n2 * n)
+            if k == 0:
+                z = terrain_z(max(-HALF, min(HALF, x)), max(-HALF, min(HALF, y)))
+            fo = [0.48 + (0.30 - 0.48) * smooth((n - 0.35) / 0.25), 0.38 + (0.33 - 0.38) * smooth((n - 0.35) / 0.25),
+                  0.24 + (0.20 - 0.24) * smooth((n - 0.35) / 0.25)]
+            col = [c + (0.5 - c) * smooth((z - 120) / 80) for c in fo]
+            col = [c + (w - c) * smooth((z - 230) / 50) for c, w in zip(col, (0.92, 0.93, 0.95))]
+            col = [c + (s_ - c) * smooth((r - 150) / 1400) * 0.75 for c, s_ in zip(col, sky)]
+            mz.append(round(z, 2))
+            mcol.extend(round(c, 3) for c in col)
+            # 산비탈 숲 (가까운 고리만, 나무는 엔진에서 고리 위에 세운다)
+            if 0 < k and r < 420 and z < 115 and rnd.random() < 0.55 * smooth((0.5 + 0.5 * vnoise(x * 0.01 + 5, y * 0.01, 4) - 0.25) / 0.2):
+                for _ in range(3 if r < 200 else 2):
+                    tt = t + rnd.uniform(-0.5, 0.5) * math.tau / A
+                    rr = r * rnd.uniform(0.97, 1.06)
+                    mtrees.append([round(rr * math.cos(tt), 1), round(z - 0.4, 1), round(-rr * math.sin(tt), 1),
+                                   rnd.choices([0, 2], [0.8, 0.2])[0], round(rnd.uniform(1.3, 2.2) * (1 + r / 300), 2),
+                                   round(rnd.uniform(0, 6.28), 2)])
+    return trees, {"R": [round(r, 2) for r in R], "A": A, "z": mz, "col": mcol, "trees": mtrees}
+
+
 def terrain():
     n = 2 * HALF + 1
-    h, road = [], []
+    h, road, forest = [], [], []
     # Godot 격자: 행 = Godot z (= -y) 가 -HALF..HALF, 열 = x. HeightMapShape3D 와 같은 순서.
     for j in range(n):
         gz = -HALF + j
@@ -102,6 +207,7 @@ def terrain():
             x, y = -HALF + i, -gz
             h.append(round(terrain_z(x, y), 3))
             road.append(round(road_mask(x, y), 2))
+            forest.append(round(forest_density(x, y), 2))
     fx, fy = L.FORD
     stones = []
     for k in range(-5, 6):  # town.py 와 같은 줄 (0.8 m 간격), 윗면은 둑과 이어지게
@@ -125,7 +231,10 @@ def terrain():
                 segs.append((lerp(tx(fx + g)), b))
         for p0, p1 in segs:
             walls.append([[round(p0[0], 3), round(-p0[1], 3)], [round(p1[0], 3), round(-p1[1], 3)]])
-    return {"half_m": HALF, "step_m": 1.0, "size": n, "height": h, "road": road,
+    trees, mountains = outskirts()
+    print(f"  외곽: 숲·마을 나무 {len(trees)}그루, 산비탈 나무 {len(mountains['trees'])}그루")
+    return {"half_m": HALF, "step_m": 1.0, "size": n, "height": h, "road": road, "forest": forest,
+            "bound_m": BOUND, "trees": trees, "mountains": mountains,
             "water_y": -0.9, "stones": stones, "river_walls": walls}
 
 
